@@ -2,7 +2,7 @@
 
 Aplicação completa de **CRUD** desenvolvida em **Java 17**, **Spring Boot 3.4**, **MySQL**, **Maven** e **Swagger/OpenAPI 3** para gestão de clientes proponentes, linhas de crédito, propostas de crédito, simulação financeira (**Tabela Price** e **Sistema SAC**) e **Motor de Decisão de Crédito**.
 
-Projeto estruturado para atendimento completo aos critérios da atividade acadêmica (Unoesc — Fábio Jean Boness) e pronto para publicação no GitHub e hospedagem em nuvem **sem Docker** (via buildpacks/Nixpacks no **Railway** ou **Koyeb**).
+Projeto estruturado para atendimento completo aos critérios da atividade acadêmica (Unoesc — Fábio Jean Boness) e pronto para publicação no GitHub e hospedagem no **Render** (via `Dockerfile` automático na nuvem, sem precisar instalar Docker no PC) ou **Railway**.
 
 ---
 
@@ -124,9 +124,7 @@ Acesse no navegador: **`http://localhost:8080/`** (redireciona automaticamente p
 
 ---
 
-## Publicação no GitHub e Hospedagem na Nuvem (Sem Docker)
-
-> **Nota importante sobre o Render:** O Render não oferece runtime nativo para Java (apenas Node, Python, Ruby, Go, Rust e Elixir) nem MySQL gerenciado gratuito; por isso, para publicar Java/Spring Boot **sem Docker**, recomenda-se o **Railway** ou **Koyeb**, que reconhecem nativamente `pom.xml`, `nixpacks.toml`, `Procfile` e `system.properties`.
+## Publicação no GitHub e Hospedagem na Nuvem
 
 ### Passo 1 — Publicar no GitHub
 ```bash
@@ -138,27 +136,26 @@ git remote add origin https://github.com/SEU_USUARIO/SEU_REPOSITORIO.git
 git push -u origin main
 ```
 
-### Passo 2 — Deploy no Railway (Java nativo + MySQL, sem Docker)
-1. Crie uma conta em [railway.com](https://railway.com) e clique em **New Project → Deploy from GitHub repo**.
-2. Selecione seu repositório — o Railway detectará automaticamente o `nixpacks.toml` + `pom.xml` e compilará o projeto com Java 17 e Maven.
-3. No mesmo projeto do Railway, clique em **+ New → Database → Add MySQL**.
-4. No serviço da sua API Java, abra **Variables** e referencie as variáveis do serviço MySQL criado:
-   - `MYSQLHOST` = `${{MySQL.MYSQLHOST}}`
-   - `MYSQLPORT` = `${{MySQL.MYSQLPORT}}`
-   - `MYSQLDATABASE` = `${{MySQL.MYSQLDATABASE}}`
-   - `MYSQLUSER` = `${{MySQL.MYSQLUSER}}`
-   - `MYSQLPASSWORD` = `${{MySQL.MYSQLPASSWORD}}`
-   - `APP_SEED_ENABLED` = `true`
-5. Em **Settings → Networking**, clique em **Generate Domain**. Ao abrir a URL gerada, o Swagger UI estará pronto para uso!
+### Passo 2 — Deploy no Render + MySQL gratuito (Aiven ou TiDB Cloud)
+> **Observação:** Você **não precisa instalar Docker no seu computador**. O próprio Render lê o `Dockerfile` diretamente do seu repositório no GitHub e faz o build na nuvem automaticamente.
 
-### Alternativa — Deploy no Koyeb (Buildpack Java nativo, sem Docker) + MySQL externo (Aiven / TiDB Cloud)
-1. Crie um banco MySQL gratuito no [Aiven](https://aiven.io) ou [TiDB Cloud](https://tidbcloud.com).
-2. No [Koyeb](https://www.koyeb.com), crie um **Web Service** conectado ao repositório GitHub usando o builder **Buildpack** (sem Docker).
-3. Configure as variáveis de ambiente:
-   - `SPRING_DATASOURCE_URL` = `jdbc:mysql://HOST:PORTA/BANCO?useSSL=true&serverTimezone=America/Sao_Paulo`
-   - `SPRING_DATASOURCE_USERNAME` = `usuario_do_banco`
-   - `SPRING_DATASOURCE_PASSWORD` = `senha_do_banco`
+1. **Criar o banco MySQL gratuito** (pois o Render não oferece MySQL gerenciado gratuito):
+   - Crie uma conta gratuita no [Aiven](https://aiven.io) (plano *Free MySQL*) ou [TiDB Cloud](https://tidbcloud.com) (*Serverless MySQL*).
+   - Crie um banco de dados MySQL e anote **Host**, **Porta**, **Nome do Banco**, **Usuário** e **Senha**.
+2. **Criar o Web Service no Render:**
+   - Acesse [dashboard.render.com](https://dashboard.render.com), clique em **New + → Web Service** e conecte seu repositório do GitHub (`projeto_integrador_ADS`).
+   - O Render detectará automaticamente o **Runtime: Docker** pelo `Dockerfile`. Escolha o plano **Free**.
+3. **Configurar as Variáveis de Ambiente no Render (Environment Variables):**
+   - `SPRING_DATASOURCE_URL` = `jdbc:mysql://SEU_HOST:SUA_PORTA/SEU_BANCO?sslMode=REQUIRED&serverTimezone=America/Sao_Paulo`
+   - `SPRING_DATASOURCE_USERNAME` = `SEU_USUARIO`
+   - `SPRING_DATASOURCE_PASSWORD` = `SUA_SENHA`
    - `APP_SEED_ENABLED` = `true`
+4. Clique em **Create Web Service**. Quando o status ficar **Live**, abra a URL gerada pelo Render — ela redirecionará automaticamente para o **Swagger UI** (`/swagger-ui/index.html`) já com dados iniciais de demonstração prontos para testar!
+
+### Alternativa — Deploy no Railway (Java nativo + MySQL integrados)
+1. Crie uma conta em [railway.com](https://railway.com) e clique em **New Project → Deploy from GitHub repo**.
+2. No mesmo projeto, clique em **+ New → Database → Add MySQL**.
+3. No serviço da API, referencie `MYSQLHOST`, `MYSQLPORT`, `MYSQLDATABASE`, `MYSQLUSER`, `MYSQLPASSWORD` do serviço MySQL e gere o domínio público.
 
 ---
 
