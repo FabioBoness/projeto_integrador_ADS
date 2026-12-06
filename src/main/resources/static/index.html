@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Análise e Risco de Crédito</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="app-shell">
+    <!-- Sidebar Lateral -->
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">AC</div>
+            <div>
+                <div class="brand-title">Análise Crédito</div>
+                <div class="brand-subtitle">Spring Boot + MySQL</div>
+            </div>
+        </div>
+
+        <nav class="nav-menu">
+            <div class="nav-section-label">Principal</div>
+            <button class="nav-item active" data-view="dashboard">
+                <span class="nav-dot"></span> Dashboard Inicial
+            </button>
+            <button class="nav-item" data-view="propostas">
+                <span class="nav-dot"></span> Propostas &amp; Análise
+            </button>
+            <button class="nav-item" data-view="simulador">
+                <span class="nav-dot"></span> Simulador Price / SAC
+            </button>
+
+            <div class="nav-section-label">Cadastros &amp; Parâmetros</div>
+            <button class="nav-item" data-view="clientes">
+                <span class="nav-dot"></span> Clientes Proponentes
+            </button>
+            <button class="nav-item" data-view="linhas">
+                <span class="nav-dot"></span> Linhas de Crédito
+            </button>
+
+            <div class="nav-section-label">API &amp; Documentação</div>
+            <a class="nav-item nav-link" href="/swagger-ui/index.html" target="_blank" rel="noopener">
+                <span class="nav-dot dot-green"></span> Swagger / OpenAPI ↗
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="api-status">
+                <span class="status-pulse"></span>
+                <span>API REST Conectada (MySQL)</span>
+            </div>
+            <small>Projeto Integrador — Unoesc</small>
+        </div>
+    </aside>
+
+    <!-- Área Principal -->
+    <main class="main-content">
+        <header class="topbar">
+            <div>
+                <h1 id="page-title">Dashboard Executivo</h1>
+                <p id="page-subtitle">Visão consolidada da carteira de crédito, risco e aprovações em tempo real</p>
+            </div>
+            <div class="topbar-actions">
+                <button class="btn btn-secondary" id="btn-refresh">Atualizar Dados</button>
+                <button class="btn btn-primary" id="btn-quick-proposta">+ Nova Proposta</button>
+            </div>
+        </header>
+
+        <!-- Alerta/Toast -->
+        <div id="toast-container" class="toast-container"></div>
+
+        <!-- VIEW 1: DASHBOARD -->
+        <section id="view-dashboard" class="view active">
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <span class="kpi-label">Total de Propostas</span>
+                    <strong class="kpi-value" id="kpi-total-propostas">0</strong>
+                    <span class="kpi-meta" id="kpi-em-analise">0 em análise</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Volume Total Solicitado</span>
+                    <strong class="kpi-value" id="kpi-volume-total">R$ 0,00</strong>
+                    <span class="kpi-meta">Carteira consolidada</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Clientes Cadastrados</span>
+                    <strong class="kpi-value" id="kpi-total-clientes">0</strong>
+                    <span class="kpi-meta" id="kpi-linhas-ativas">0 linhas ativas</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Pontuação Média de Risco</span>
+                    <strong class="kpi-value" id="kpi-score-medio">0,0</strong>
+                    <span class="kpi-meta">Motor de Decisão (0 a 100)</span>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Distribuição de Propostas por Status</h3>
+                        <span class="badge badge-neutral">Tempo real</span>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="chart-status"></canvas>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Volume Financiado por Linha de Crédito</h3>
+                        <span class="badge badge-neutral">R$</span>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="chart-linhas"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3>Propostas Recentes</h3>
+                    <button class="btn btn-sm btn-secondary" onclick="switchView('propostas')">Ver Histórico Completo</button>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Nº Proposta</th>
+                                <th>Cliente</th>
+                                <th>Linha de Crédito</th>
+                                <th>Valor Solicitado</th>
+                                <th>Sistema</th>
+                                <th>Risco / Nota</th>
+                                <th>Status</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dashboard-propostas-body">
+                            <tr><td colspan="8" class="empty-cell">Carregando propostas...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW 2: PROPOSTAS & ANÁLISE -->
+        <section id="view-propostas" class="view">
+            <div class="card">
+                <div class="card-header toolbar">
+                    <div class="filters">
+                        <select id="filter-proposta-status" class="input">
+                            <option value="">Todos os Status</option>
+                            <option value="EM_ANALISE">Em Análise</option>
+                            <option value="APROVADO">Aprovado</option>
+                            <option value="APROVADO_COM_RESSALVA">Aprovado com Ressalva</option>
+                            <option value="REPROVADO">Reprovado</option>
+                            <option value="CANCELADA">Cancelada</option>
+                        </select>
+                        <select id="filter-proposta-cliente" class="input">
+                            <option value="">Todos os Clientes</option>
+                        </select>
+                        <button class="btn btn-secondary" id="btn-filtrar-propostas">Filtrar</button>
+                    </div>
+                    <button class="btn btn-primary" id="btn-nova-proposta">+ Nova Proposta</button>
+                </div>
+
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Nº Proposta</th>
+                                <th>Cliente</th>
+                                <th>Linha</th>
+                                <th>Valor</th>
+                                <th>Taxa / Prazo</th>
+                                <th>Prestação Ini.</th>
+                                <th>Risco</th>
+                                <th>Status</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="propostas-table-body">
+                            <tr><td colspan="9" class="empty-cell">Carregando...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW 3: SIMULADOR FINANCEIRO -->
+        <section id="view-simulador" class="view">
+            <div class="two-col-grid">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Parâmetros da Simulação</h3>
+                        <span class="badge badge-info">Price / SAC</span>
+                    </div>
+                    <form id="form-simulador" class="form-grid">
+                        <div class="form-group">
+                            <label for="sim-valor">Valor Financiado (R$)</label>
+                            <input type="number" id="sim-valor" class="input" step="0.01" min="100" value="80000" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="sim-taxa">Taxa de Juros (% a.m.)</label>
+                            <input type="number" id="sim-taxa" class="input" step="0.01" min="0.01" max="30" value="1.65" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="sim-prazo">Prazo (Meses)</label>
+                            <input type="number" id="sim-prazo" class="input" min="1" max="420" value="24" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="sim-sistema">Sistema de Amortização</label>
+                            <select id="sim-sistema" class="input">
+                                <option value="PRICE">Tabela Price (Parcelas Fixas)</option>
+                                <option value="SAC">Sistema SAC (Amortização Constante)</option>
+                            </select>
+                        </div>
+                        <div class="form-actions full-width">
+                            <button type="submit" class="btn btn-primary">Calcular Simulação</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="card" id="simulador-resumo-card">
+                    <div class="card-header">
+                        <h3>Resumo Financeiro</h3>
+                        <span class="badge badge-neutral" id="sim-badge-sistema">Aguardando</span>
+                    </div>
+                    <div class="summary-grid" id="simulador-resumo">
+                        <p class="muted">Preencha os parâmetros e clique em <strong>Calcular Simulação</strong> para gerar os indicadores e o cronograma de amortização.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" id="simulador-tabela-card" style="display: none;">
+                <div class="card-header">
+                    <h3>Cronograma de Parcelas</h3>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Parcela</th>
+                                <th>Vencimento</th>
+                                <th>Saldo Devedor</th>
+                                <th>Amortização</th>
+                                <th>Juros</th>
+                                <th>Prestação</th>
+                                <th>Saldo Restante</th>
+                            </tr>
+                        </thead>
+                        <tbody id="simulador-parcelas-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW 4: CLIENTES -->
+        <section id="view-clientes" class="view">
+            <div class="card">
+                <div class="card-header toolbar">
+                    <div class="filters">
+                        <input type="text" id="filter-cliente-nome" class="input" placeholder="Buscar cliente por nome...">
+                        <button class="btn btn-secondary" id="btn-buscar-clientes">Buscar</button>
+                    </div>
+                    <button class="btn btn-primary" id="btn-novo-cliente">+ Novo Cliente</button>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Nome / Razão Social</th>
+                                <th>CPF / CNPJ</th>
+                                <th>Tipo</th>
+                                <th>Renda Mensal</th>
+                                <th>Endividamento</th>
+                                <th>Score</th>
+                                <th>Restrições</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="clientes-table-body">
+                            <tr><td colspan="9" class="empty-cell">Carregando...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW 5: LINHAS DE CRÉDITO -->
+        <section id="view-linhas" class="view">
+            <div class="card">
+                <div class="card-header toolbar">
+                    <div>
+                        <h3>Linhas de Crédito e Políticas de Risco</h3>
+                    </div>
+                    <button class="btn btn-primary" id="btn-nova-linha">+ Nova Linha de Crédito</button>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Nome da Linha</th>
+                                <th>Categoria</th>
+                                <th>Taxa (% a.m.)</th>
+                                <th>Prazo (Meses)</th>
+                                <th>Limites (R$)</th>
+                                <th>Score Mín.</th>
+                                <th>Sistema</th>
+                                <th>Status</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="linhas-table-body">
+                            <tr><td colspan="10" class="empty-cell">Carregando...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<!-- MODAL: CLIENTE -->
+<div id="modal-cliente" class="modal">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-header">
+            <h3 id="modal-cliente-title">Novo Cliente</h3>
+            <button class="modal-close" data-close="modal-cliente">&times;</button>
+        </div>
+        <form id="form-cliente" class="modal-body form-grid">
+            <input type="hidden" id="cliente-id">
+            <div class="form-group full-width">
+                <label>Nome / Razão Social *</label>
+                <input type="text" id="cliente-nome" class="input" required maxlength="150">
+            </div>
+            <div class="form-group">
+                <label>CPF / CNPJ *</label>
+                <input type="text" id="cliente-cpf" class="input" required maxlength="18" placeholder="000.000.000-00">
+            </div>
+            <div class="form-group">
+                <label>Tipo de Pessoa *</label>
+                <select id="cliente-tipo" class="input" required>
+                    <option value="PF">Pessoa Física (PF)</option>
+                    <option value="PJ">Pessoa Jurídica (PJ)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>E-mail</label>
+                <input type="email" id="cliente-email" class="input" maxlength="120">
+            </div>
+            <div class="form-group">
+                <label>Telefone</label>
+                <input type="text" id="cliente-telefone" class="input" maxlength="30">
+            </div>
+            <div class="form-group">
+                <label>Renda / Receita Mensal (R$) *</label>
+                <input type="number" id="cliente-renda" class="input" step="0.01" min="0" required>
+            </div>
+            <div class="form-group">
+                <label>Despesa Mensal (R$) *</label>
+                <input type="number" id="cliente-despesa" class="input" step="0.01" min="0" required>
+            </div>
+            <div class="form-group">
+                <label>Score de Crédito (0 a 1000) *</label>
+                <input type="number" id="cliente-score" class="input" min="0" max="1000" value="700" required>
+            </div>
+            <div class="form-group">
+                <label>Endividamento Atual (R$) *</label>
+                <input type="number" id="cliente-endividamento" class="input" step="0.01" min="0" value="0" required>
+            </div>
+            <div class="form-group">
+                <label>Patrimônio Total (R$) *</label>
+                <input type="number" id="cliente-patrimonio" class="input" step="0.01" min="0" value="0" required>
+            </div>
+            <div class="form-group">
+                <label>Tempo de Atividade (Meses) *</label>
+                <input type="number" id="cliente-tempo" class="input" min="0" value="24" required>
+            </div>
+            <div class="form-group checkbox-group">
+                <label><input type="checkbox" id="cliente-inad-interna"> Inadimplência Interna</label>
+            </div>
+            <div class="form-group checkbox-group">
+                <label><input type="checkbox" id="cliente-inad-mercado"> Restrição de Mercado (SCR/Serasa)</label>
+            </div>
+            <div class="modal-footer full-width">
+                <button type="button" class="btn btn-secondary" data-close="modal-cliente">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Salvar Cliente</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: LINHA DE CRÉDITO -->
+<div id="modal-linha" class="modal">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-header">
+            <h3 id="modal-linha-title">Nova Linha de Crédito</h3>
+            <button class="modal-close" data-close="modal-linha">&times;</button>
+        </div>
+        <form id="form-linha" class="modal-body form-grid">
+            <input type="hidden" id="linha-id">
+            <div class="form-group">
+                <label>Nome da Linha *</label>
+                <input type="text" id="linha-nome" class="input" required maxlength="100">
+            </div>
+            <div class="form-group">
+                <label>Categoria *</label>
+                <input type="text" id="linha-categoria" class="input" required maxlength="50" value="Empresarial">
+            </div>
+            <div class="form-group full-width">
+                <label>Descrição</label>
+                <textarea id="linha-descricao" class="input" rows="2"></textarea>
+            </div>
+            <div class="form-group">
+                <label>Taxa Mínima (% a.m.) *</label>
+                <input type="number" id="linha-taxa-min" class="input" step="0.01" min="0.01" value="1.20" required>
+            </div>
+            <div class="form-group">
+                <label>Taxa Máxima (% a.m.) *</label>
+                <input type="number" id="linha-taxa-max" class="input" step="0.01" min="0.01" value="3.90" required>
+            </div>
+            <div class="form-group">
+                <label>Prazo Mínimo (Meses) *</label>
+                <input type="number" id="linha-prazo-min" class="input" min="1" value="6" required>
+            </div>
+            <div class="form-group">
+                <label>Prazo Máximo (Meses) *</label>
+                <input type="number" id="linha-prazo-max" class="input" min="1" value="60" required>
+            </div>
+            <div class="form-group">
+                <label>Valor Mínimo (R$) *</label>
+                <input type="number" id="linha-valor-min" class="input" step="0.01" min="100" value="5000" required>
+            </div>
+            <div class="form-group">
+                <label>Valor Máximo (R$) *</label>
+                <input type="number" id="linha-valor-max" class="input" step="0.01" min="100" value="500000" required>
+            </div>
+            <div class="form-group">
+                <label>Score Mínimo (0 a 1000) *</label>
+                <input type="number" id="linha-score-min" class="input" min="0" max="1000" value="550" required>
+            </div>
+            <div class="form-group">
+                <label>Endividamento Máximo (%) *</label>
+                <input type="number" id="linha-endiv-max" class="input" step="0.01" min="5" max="100" value="35" required>
+            </div>
+            <div class="form-group">
+                <label>Sistema Padrão *</label>
+                <select id="linha-sistema" class="input" required>
+                    <option value="PRICE">Tabela Price</option>
+                    <option value="SAC">Sistema SAC</option>
+                </select>
+            </div>
+            <div class="form-group checkbox-group">
+                <label><input type="checkbox" id="linha-ativa" checked> Linha Ativa</label>
+            </div>
+            <div class="modal-footer full-width">
+                <button type="button" class="btn btn-secondary" data-close="modal-linha">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Salvar Linha</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: PROPOSTA -->
+<div id="modal-proposta" class="modal">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-header">
+            <h3 id="modal-proposta-title">Nova Proposta de Crédito</h3>
+            <button class="modal-close" data-close="modal-proposta">&times;</button>
+        </div>
+        <form id="form-proposta" class="modal-body form-grid">
+            <input type="hidden" id="proposta-id">
+            <div class="form-group">
+                <label>Cliente Proponente *</label>
+                <select id="proposta-cliente" class="input" required></select>
+            </div>
+            <div class="form-group">
+                <label>Linha de Crédito *</label>
+                <select id="proposta-linha" class="input" required></select>
+            </div>
+            <div class="form-group">
+                <label>Valor Solicitado (R$) *</label>
+                <input type="number" id="proposta-valor" class="input" step="0.01" min="100" required>
+            </div>
+            <div class="form-group">
+                <label>Taxa de Juros Mensal (% a.m.) *</label>
+                <input type="number" id="proposta-taxa" class="input" step="0.01" min="0.01" max="30" required>
+            </div>
+            <div class="form-group">
+                <label>Prazo (Meses) *</label>
+                <input type="number" id="proposta-prazo" class="input" min="1" max="420" required>
+            </div>
+            <div class="form-group">
+                <label>Sistema de Amortização</label>
+                <select id="proposta-sistema" class="input">
+                    <option value="PRICE">Tabela Price (Parcelas Fixas)</option>
+                    <option value="SAC">Sistema SAC (Amortização Constante)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Valor da Garantia (R$)</label>
+                <input type="number" id="proposta-garantia-valor" class="input" step="0.01" min="0" value="0">
+            </div>
+            <div class="form-group">
+                <label>Tipo de Garantia</label>
+                <input type="text" id="proposta-garantia-tipo" class="input" maxlength="80" placeholder="Ex.: Alienação Fiduciária, Hipoteca, Aval">
+            </div>
+            <div class="form-group full-width">
+                <label>Finalidade</label>
+                <input type="text" id="proposta-finalidade" class="input" maxlength="200">
+            </div>
+            <div class="form-group full-width">
+                <label>Observações</label>
+                <textarea id="proposta-observacoes" class="input" rows="2"></textarea>
+            </div>
+            <div class="modal-footer full-width">
+                <button type="button" class="btn btn-secondary" data-close="modal-proposta">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Salvar e Executar Motor de Risco</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: WORKSPACE DE ANÁLISE DA PROPOSTA -->
+<div id="modal-analise" class="modal">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-header">
+            <div>
+                <h3 id="analise-title">Análise da Proposta</h3>
+                <small id="analise-subtitle" class="muted"></small>
+            </div>
+            <button class="modal-close" data-close="modal-analise">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="tab-risco">Análise de Risco &amp; Motor</button>
+                <button class="tab-btn" data-tab="tab-financeira">Análise Financeira (Cronograma)</button>
+                <button class="tab-btn" data-tab="tab-deliberacao">Parecer &amp; Deliberação</button>
+            </div>
+
+            <div id="tab-risco" class="tab-pane active">
+                <div class="kpi-grid compact" id="analise-kpis"></div>
+                <div class="parecer-box">
+                    <h4>Parecer Técnico do Motor de Decisão</h4>
+                    <p id="analise-parecer-texto"></p>
+                </div>
+            </div>
+
+            <div id="tab-financeira" class="tab-pane">
+                <div class="summary-grid" id="analise-financeira-resumo"></div>
+                <div class="table-responsive" style="max-height: 320px; margin-top: 1rem;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Vencimento</th>
+                                <th>Saldo Devedor</th>
+                                <th>Amortização</th>
+                                <th>Juros</th>
+                                <th>Prestação</th>
+                                <th>Saldo Restante</th>
+                            </tr>
+                        </thead>
+                        <tbody id="analise-cronograma-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="tab-deliberacao" class="tab-pane">
+                <form id="form-deliberacao" class="form-grid">
+                    <input type="hidden" id="delib-proposta-id">
+                    <div class="form-group">
+                        <label>Decisão / Novo Status *</label>
+                        <select id="delib-status" class="input" required>
+                            <option value="APROVADO">Aprovado</option>
+                            <option value="APROVADO_COM_RESSALVA">Aprovado com Ressalva</option>
+                            <option value="REPROVADO">Reprovado</option>
+                            <option value="EM_ANALISE">Manter em Análise</option>
+                            <option value="CANCELADA">Cancelada</option>
+                        </select>
+                    </div>
+                    <div class="form-group full-width">
+                        <label>Justificativa / Parecer do Analista</label>
+                        <textarea id="delib-parecer" class="input" rows="3" placeholder="Registre a justificativa da decisão de crédito..."></textarea>
+                    </div>
+                    <div class="form-actions full-width">
+                        <button type="submit" class="btn btn-primary">Registrar Deliberação</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/js/app.js"></script>
+</body>
+</html>

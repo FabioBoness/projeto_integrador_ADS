@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 import java.util.Map;
 
 /**
- * Redireciona a rota raiz para a interface interativa do Swagger UI
+ * Serve a interface web do Sistema de Análise e Risco de Crédito na rota raiz
  * e expõe um endpoint leve de verificação de status da API.
  */
 @Controller
@@ -18,8 +18,8 @@ public class HomeController {
 
     @Hidden
     @GetMapping("/")
-    public String redirecionarParaSwagger() {
-        return "redirect:/swagger-ui/index.html";
+    public String home() {
+        return "forward:/index.html";
     }
 
     @Hidden
@@ -29,7 +29,8 @@ public class HomeController {
         return ResponseEntity.ok(Map.of(
             "aplicacao", "Sistema de Análise e Risco de Crédito API",
             "status", "ONLINE",
-            "documentacao", "/swagger-ui/index.html",
+            "interfaceWeb", "/",
+            "documentacaoSwagger", "/swagger-ui/index.html",
             "timestamp", LocalDateTime.now()
         ));
     }

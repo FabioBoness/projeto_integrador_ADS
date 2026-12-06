@@ -150,7 +150,7 @@ git push -u origin main
    - `SPRING_DATASOURCE_USERNAME` = `SEU_USUARIO`
    - `SPRING_DATASOURCE_PASSWORD` = `SUA_SENHA`
    - `APP_SEED_ENABLED` = `true`
-4. Clique em **Create Web Service**. Quando o status ficar **Live**, abra a URL gerada pelo Render — ela redirecionará automaticamente para o **Swagger UI** (`/swagger-ui/index.html`) já com dados iniciais de demonstração prontos para testar!
+4. Clique em **Create Web Service**. Quando o status ficar **Live**, abra a URL gerada pelo Render — a interface web completa do **Sistema de Análise e Risco de Crédito** abrirá na página inicial (`/`), com acesso direto ao **Swagger UI** (`/swagger-ui.html`) pelo menu lateral!
 
 ### Alternativa — Deploy no Railway (Java nativo + MySQL integrados)
 1. Crie uma conta em [railway.com](https://railway.com) e clique em **New Project → Deploy from GitHub repo**.
