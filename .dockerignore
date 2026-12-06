@@ -7,3 +7,4 @@ target
 .env
 .env.local
 projeto_integrador - python
+migracao_aiven.sql

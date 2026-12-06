@@ -29,16 +29,37 @@ public class PasswordService {
         if (rawPassword == null || storedHash == null || !storedHash.contains("$")) {
             return false;
         }
+        // Compatibilidade nativa com hashes PBKDF2-SHA256 exportados do Django:
+        // formato: pbkdf2_sha256$<iterations>$<salt_utf8>$<base64_hash>
+        if (storedHash.startsWith("pbkdf2_sha256$")) {
+            String[] parts = storedHash.split("\\$", 4);
+            if (parts.length != 4) {
+                return false;
+            }
+            try {
+                int iterations = Integer.parseInt(parts[1]);
+                byte[] salt = parts[2].getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                byte[] expected = Base64.getDecoder().decode(parts[3]);
+                byte[] actual = pbkdf2(rawPassword.toCharArray(), salt, iterations, expected.length * 8);
+                return MessageDigest.isEqual(expected, actual);
+            } catch (Exception ex) {
+                return false;
+            }
+        }
         String[] parts = storedHash.split("\\$", 2);
         byte[] salt = Base64.getDecoder().decode(parts[0]);
         byte[] expected = Base64.getDecoder().decode(parts[1]);
-        byte[] actual = pbkdf2(rawPassword.toCharArray(), salt);
+        byte[] actual = pbkdf2(rawPassword.toCharArray(), salt, ITERATIONS, KEY_LENGTH);
         return MessageDigest.isEqual(expected, actual);
     }
 
     private byte[] pbkdf2(char[] password, byte[] salt) {
+        return pbkdf2(password, salt, ITERATIONS, KEY_LENGTH);
+    }
+
+    private byte[] pbkdf2(char[] password, byte[] salt, int iterations, int keyLength) {
         try {
-            PBEKeySpec spec = new PBEKeySpec(password, salt, ITERATIONS, KEY_LENGTH);
+            PBEKeySpec spec = new PBEKeySpec(password, salt, iterations, keyLength);
             SecretKeyFactory skf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
             return skf.generateSecret(spec).getEncoded();
         } catch (Exception ex) {
