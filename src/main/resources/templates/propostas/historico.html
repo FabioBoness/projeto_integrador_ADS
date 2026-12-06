@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-br" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Histórico de Análises e Propostas - Sistema de Análise e Risco de Crédito</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+<div class="app-layout">
+    <aside th:replace="~{fragments/layout :: sidebar}"></aside>
+    <main class="app-main">
+        <header th:replace="~{fragments/layout :: header('Histórico de Análises e Propostas')}"></header>
+
+        <div class="page-container">
+            <div th:replace="~{fragments/layout :: messages}"></div>
+
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title">Histórico de Análises e Propostas</h1>
+                    <p class="page-subtitle" th:if="${visaoGeral}">Visão geral: consulte, filtre e acompanhe todas as propostas e análises realizadas no sistema.</p>
+                    <p class="page-subtitle" th:unless="${visaoGeral}">Exibindo apenas propostas em que você participou do ciclo de votação.</p>
+                </div>
+            </div>
+
+            <!-- Filtros -->
+            <div class="card" style="margin-bottom: 1.5rem;">
+                <div class="card-title">
+                    <span><i class="fa-solid fa-filter" style="color: var(--primary); margin-right: 8px;"></i> Filtros de Pesquisa</span>
+                </div>
+
+                <form method="get" action="/historico">
+                    <div class="form-grid-4">
+                        <div class="form-group">
+                            <label class="form-label" for="id_cliente_filtro">Cliente</label>
+                            <input type="text" name="cliente" id="id_cliente_filtro" class="form-control" placeholder="Nome, CPF ou CNPJ" th:value="${fCliente}">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="id_proposta_filtro">Nº da Proposta</label>
+                            <input type="text" name="proposta" id="id_proposta_filtro" class="form-control" placeholder="Ex: PROP-0001" th:value="${fProposta}">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="id_linha_filtro">Linha de Crédito</label>
+                            <select name="linha" id="id_linha_filtro" class="form-control">
+                                <option value="">Todas</option>
+                                <option th:each="l : ${linhasCredito}" th:value="${l.id}" th:text="${l.nome + ' (' + l.categoria + ')'}" th:selected="${fLinha == '' + l.id}"></option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="id_status_filtro">Status da Proposta</label>
+                            <select name="status" id="id_status_filtro" class="form-control">
+                                <option value="">Todos</option>
+                                <option value="EM_ANALISE" th:selected="${fStatus == 'EM_ANALISE'}">Em análise</option>
+                                <option value="APROVADO" th:selected="${fStatus == 'APROVADO'}">Aprovado</option>
+                                <option value="REPROVADO" th:selected="${fStatus == 'REPROVADO'}">Reprovado</option>
+                                <option value="APROVADO_COM_RESSALVA" th:selected="${fStatus == 'APROVADO_COM_RESSALVA'}">Aprovado com ressalva</option>
+                                <option value="CANCELADA" th:selected="${fStatus == 'CANCELADA'}">Cancelada</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-top: 0.5rem;">
+                        <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+                            <label class="form-label" for="id_sistema_filtro" style="margin-bottom: 0;">Sistema:</label>
+                            <select name="sistema" id="id_sistema_filtro" class="form-control" style="width: 190px;">
+                                <option value="">Todos</option>
+                                <option th:each="s : ${sistemasChoices}" th:value="${s.key}" th:text="${s.value}" th:selected="${fSistema == s.key}"></option>
+                            </select>
+
+                            <label class="form-label" style="margin-bottom: 0;">Período:</label>
+                            <input type="date" name="data_inicio" class="form-control" style="width: 155px;" th:value="${fDataInicio}">
+                            <span>até</span>
+                            <input type="date" name="data_fim" class="form-control" style="width: 155px;" th:value="${fDataFim}">
+                        </div>
+
+                        <div style="display: flex; gap: 0.75rem;">
+                            <a href="/historico" class="btn btn-secondary">Limpar Filtros</a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fa-solid fa-magnifying-glass"></i> Pesquisar
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Tabela -->
+            <div class="card">
+                <div class="card-title">
+                    <span>
+                        <strong>Propostas Encontradas</strong>
+                        <span class="badge" style="background: #e2e8f0; color: #475569; margin-left: 8px;" th:text="${totalFiltradas + ' registros'}">0 registros</span>
+                    </span>
+                    <div>
+                        <a th:href="@{/historico(cliente=${fCliente}, proposta=${fProposta}, linha=${fLinha}, sistema=${fSistema}, status=${fStatus}, data_inicio=${fDataInicio}, data_fim=${fDataFim}, export='csv')}"
+                           class="btn btn-sm btn-secondary">
+                            <i class="fa-solid fa-file-export"></i> Exportar CSV
+                        </a>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Nº Proposta</th>
+                                <th>Data Cadastro</th>
+                                <th>Cliente / Proponente</th>
+                                <th>Linha de Crédito</th>
+                                <th>Condições</th>
+                                <th>Valor Solicitado</th>
+                                <th>Prazo / Carência</th>
+                                <th>Status</th>
+                                <th>Alçada / Votos</th>
+                                <th style="text-align: right;">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="p : ${propostas}">
+                                <td><strong th:text="${p.numeroProposta}"></strong></td>
+                                <td th:text="${@fmt.dataHora(p.dataCadastro)}"></td>
+                                <td>
+                                    <div style="font-weight: 600;" th:text="${p.cliente.nome}"></div>
+                                    <div style="font-size: 0.75rem; color: var(--text-muted);" th:text="${p.cliente.cpfCnpj + ' (' + p.cliente.tipoPessoa.name() + ')'}"></div>
+                                </td>
+                                <td>
+                                    <span class="badge" style="background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe;"
+                                          th:text="${p.operacao != null ? p.operacao.linhaCredito.nome : p.linhaCredito.nome}"></span>
+                                    <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px;"
+                                         th:text="${p.operacao != null ? p.operacao.linhaCredito.categoria : p.linhaCredito.categoria}"></div>
+                                </td>
+                                <td>
+                                    <div style="font-size: 0.8rem; font-weight: 600;"
+                                         th:text="${p.operacao != null ? p.operacao.sistemaAmortizacao.descricao : p.sistemaAmortizacao.descricao}"></div>
+                                    <div style="font-size: 0.73rem; color: var(--text-muted);"
+                                         th:text="${@fmt.num(p.taxaJurosMensal, 2) + '% a.m.' + (p.operacao != null && p.operacao.indexador != null ? ' · ' + p.operacao.indexador.nome : '')}"></div>
+                                </td>
+                                <td><strong th:text="'R$ ' + ${@fmt.moeda(p.valorSolicitado)}"></strong></td>
+                                <td>
+                                    <div th:text="${p.prazoMeses + ' meses'}"></div>
+                                    <div th:if="${p.operacao != null && p.operacao.carenciaMeses > 0}" style="font-size: 0.73rem; color: var(--text-muted);"
+                                         th:text="'Carência: ' + ${p.operacao.carenciaMeses} + ' m'"></div>
+                                </td>
+                                <td>
+                                    <span th:if="${p.status.name() == 'EM_ANALISE'}" class="badge badge-em-analise">Em análise</span>
+                                    <span th:if="${p.status.name() == 'APROVADO'}" class="badge badge-aprovado">Aprovado</span>
+                                    <span th:if="${p.status.name() == 'REPROVADO'}" class="badge badge-reprovado">Reprovado</span>
+                                    <span th:if="${p.status.name() == 'APROVADO_COM_RESSALVA'}" class="badge badge-ressalva">Com ressalva</span>
+                                    <span th:if="${p.status.name() == 'CANCELADA'}" class="badge badge-cancelada">Cancelada</span>
+                                </td>
+                                <td>
+                                    <span class="badge" style="background: #f1f5f9; color: #334155;" th:text="'Nível ' + ${p.nivelVotacaoExigido}"></span>
+                                    <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px;"
+                                         th:text="${estadosMap[p.id] != null ? estadosMap[p.id].resumoCurto() : ''}"></div>
+                                </td>
+                                <td style="text-align: right;">
+                                    <a th:href="@{/analises/{id}(id=${p.id})}" class="btn btn-sm btn-outline-primary">
+                                        <i class="fa-solid fa-eye"></i> Visualizar
+                                    </a>
+                                </td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(propostas)}">
+                                <td colspan="10" style="text-align: center; padding: 2.5rem; color: var(--text-muted);">
+                                    Nenhuma proposta encontrada para os filtros aplicados.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+<script src="/js/app.js"></script>
+</body>
+</html>

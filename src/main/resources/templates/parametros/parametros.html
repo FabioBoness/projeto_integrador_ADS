@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="pt-br" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerenciamento de Parâmetros - Sistema de Análise e Risco de Crédito</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+<div class="app-layout">
+    <aside th:replace="~{fragments/layout :: sidebar}"></aside>
+    <main class="app-main">
+        <header th:replace="~{fragments/layout :: header('Gerenciamento de Parâmetros')}"></header>
+
+        <div class="page-container">
+            <div th:replace="~{fragments/layout :: messages}"></div>
+
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title">Gerenciamento de Parâmetros</h1>
+                    <p class="page-subtitle">Configure e mantenha os parâmetros e regras de negócio utilizados nas análises de crédito.</p>
+                </div>
+            </div>
+
+            <!-- 5 Sub-abas -->
+            <div class="nav-tabs">
+                <button class="tab-btn active" data-target="subtab-linhas"><i class="fa-solid fa-shapes"></i> Linhas de Crédito</button>
+                <button class="tab-btn" data-target="subtab-criterios"><i class="fa-solid fa-sliders"></i> Critérios de Análise</button>
+                <button class="tab-btn" data-target="subtab-politicas"><i class="fa-solid fa-shield-halved"></i> Políticas de Risco</button>
+                <button class="tab-btn" data-target="subtab-taxas"><i class="fa-solid fa-percent"></i> Taxas e Índices</button>
+                <button class="tab-btn" data-target="subtab-documentacao"><i class="fa-solid fa-folder-tree"></i> Documentação</button>
+            </div>
+
+            <!-- SUB-ABA 1: LINHAS DE CRÉDITO -->
+            <div class="tab-pane active" id="subtab-linhas">
+                <div style="display: grid; grid-template-columns: 3fr 2fr; gap: 1.5rem;">
+                    <div class="card">
+                        <div class="card-title">
+                            <span><i class="fa-solid fa-list" style="color: var(--primary); margin-right: 8px;"></i> Linhas de Crédito Cadastradas</span>
+                            <button type="button" onclick="limparFormLinha()" class="btn btn-sm btn-primary"><i class="fa-solid fa-plus"></i> Nova Linha</button>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr><th>Nome da Linha</th><th>Categoria</th><th>Taxa (% a.m.)</th><th>Prazo (m)</th><th>Status</th><th style="text-align: right;">Ações</th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="l : ${linhas}" th:style="${linhaSelecionada != null && linhaSelecionada.id == l.id ? 'background-color:#eff6ff;' : ''}">
+                                        <td><strong th:text="${l.nome}"></strong></td>
+                                        <td th:text="${l.categoria}"></td>
+                                        <td>
+                                            <span th:with="p=${paramsPorLinha[l.id]}"
+                                                  th:text="${p != null ? (@fmt.num(p.taxaJurosMinima, 2) + '%' + (p.taxaJurosMaxima != null ? ' - ' + @fmt.num(p.taxaJurosMaxima, 2) + '%' : '') + ' a.m.') : @fmt.num(l.taxaJurosMinima, 2) + '% a.m.'}"></span>
+                                        </td>
+                                        <td>
+                                            <span th:with="p=${paramsPorLinha[l.id]}"
+                                                  th:text="${p != null ? (p.prazoMinimoMeses + ' a ' + p.prazoMaximoMeses + ' m') : (l.prazoMinimoMeses + ' a ' + l.prazoMaximoMeses + ' m')}"></span>
+                                        </td>
+                                        <td>
+                                            <span th:if="${l.ativa}" class="badge badge-aprovado">Ativo</span>
+                                            <span th:unless="${l.ativa}" class="badge badge-cancelada">Inativo</span>
+                                        </td>
+                                        <td style="text-align: right;">
+                                            <a th:href="@{/parametros(linha_id=${l.id})}" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-pen-to-square"></i></a>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card" style="border: 2px solid var(--primary-border);">
+                        <div class="card-title"><span><i class="fa-solid fa-sliders" style="color: var(--primary); margin-right: 8px;"></i> Detalhes da Linha de Crédito</span></div>
+                        <form method="post" action="/parametros/linha/salvar" id="form-linha-credito">
+                            <input type="hidden" name="linha_id" id="id_form_linha_id" th:value="${linhaSelecionada != null ? linhaSelecionada.id : ''}">
+
+                            <div class="form-group">
+                                <label class="form-label required" for="id_linha_nome">Nome da Linha de Crédito</label>
+                                <input type="text" name="nome" id="id_linha_nome" class="form-control" th:value="${linhaSelecionada != null ? linhaSelecionada.nome : ''}" required>
+                            </div>
+
+                            <div class="form-grid-2">
+                                <div class="form-group">
+                                    <label class="form-label" for="id_linha_cat">Categoria</label>
+                                    <select name="categoria" id="id_linha_cat" class="form-control">
+                                        <option value="Geral" th:selected="${linhaSelecionada != null && linhaSelecionada.categoria == 'Geral'}">Geral</option>
+                                        <option value="Empresarial" th:selected="${linhaSelecionada != null && linhaSelecionada.categoria == 'Empresarial'}">Empresarial</option>
+                                        <option value="Rural" th:selected="${linhaSelecionada != null && linhaSelecionada.categoria == 'Rural'}">Crédito Rural</option>
+                                        <option value="Imobiliário" th:selected="${linhaSelecionada != null && linhaSelecionada.categoria == 'Imobiliário'}">Imobiliário</option>
+                                        <option value="Veículos" th:selected="${linhaSelecionada != null && linhaSelecionada.categoria == 'Veículos'}">Veículos e Máquinas</option>
+                                        <option value="Pessoal" th:selected="${linhaSelecionada != null && linhaSelecionada.categoria == 'Pessoal'}">Pessoal / Consignado</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="id_linha_status">Status</label>
+                                    <div style="display:flex;align-items:center;gap:8px;margin-top:8px;">
+                                        <input type="checkbox" name="ativa" id="id_linha_status" th:checked="${linhaSelecionada == null or linhaSelecionada.ativa}">
+                                        <label for="id_linha_status" style="font-size:0.88rem;cursor:pointer;">Linha Ativa</label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="id_linha_desc">Descrição Operacional</label>
+                                <textarea name="descricao" id="id_linha_desc" class="form-control" rows="2" th:text="${linhaSelecionada != null ? linhaSelecionada.descricao : ''}"></textarea>
+                            </div>
+
+                            <div style="border-top: 1px solid var(--border-color); padding-top: 1rem;">
+                                <strong style="font-size: 0.88rem; color: var(--primary); display: block; margin-bottom: 0.75rem;">Limites e Prazos</strong>
+                                <div class="form-grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label" for="id_val_min">Valor Mín. (R$)</label>
+                                        <input type="text" inputmode="numeric" name="valor_minimo" id="id_val_min" class="form-control money-mask" th:value="${parametroAtivo != null ? @fmt.rawDecimal(parametroAtivo.valorMinimoOperacao) : '10000'}">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="id_val_max">Valor Máx. (R$)</label>
+                                        <input type="text" inputmode="numeric" name="valor_maximo" id="id_val_max" class="form-control money-mask" th:value="${parametroAtivo != null ? @fmt.rawDecimal(parametroAtivo.valorMaximoOperacao) : '5000000'}">
+                                    </div>
+                                </div>
+                                <div class="form-grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label" for="id_prazo_min">Prazo Mín. (m)</label>
+                                        <input type="number" min="1" name="prazo_minimo_meses" id="id_prazo_min" class="form-control integer-only" th:value="${parametroAtivo != null ? parametroAtivo.prazoMinimoMeses : 1}">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="id_prazo_max">Prazo Máx. (m)</label>
+                                        <input type="number" min="1" name="prazo_maximo_meses" id="id_prazo_max" class="form-control integer-only" th:value="${parametroAtivo != null ? parametroAtivo.prazoMaximoMeses : 60}">
+                                    </div>
+                                </div>
+                                <div class="form-grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label" for="id_carencia_min">Carência Mín. (m)</label>
+                                        <input type="number" min="0" name="carencia_minima_meses" id="id_carencia_min" class="form-control integer-only" th:value="${parametroAtivo != null ? parametroAtivo.carenciaMinimaMeses : 0}">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="id_carencia_max">Carência Máx. (m)</label>
+                                        <input type="number" min="0" name="carencia_maxima_meses" id="id_carencia_max" class="form-control integer-only" th:value="${parametroAtivo != null ? parametroAtivo.carenciaMaximaMeses : 6}">
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="form-label">Sistemas de Amortização Aceitos</label>
+                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                                        <label th:each="s : ${sistemasChoices}" style="display:flex;align-items:center;gap:8px;padding:0.5rem 0.7rem;border:1px solid var(--border-color);border-radius:var(--radius-sm);background:var(--bg-app);cursor:pointer;font-size:0.84rem;">
+                                            <input type="checkbox" name="sistemas_amortizacao" th:id="'id_sistema_' + ${s.key}" th:value="${s.key}"
+                                                   th:checked="${parametroAtivo != null && parametroAtivo.sistemasList.contains(s.key)}">
+                                            <span th:text="${s.value}"></span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="form-grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label" for="id_taxa_min">Taxa Mínima (% a.m.)</label>
+                                        <input type="text" inputmode="numeric" name="taxa_juros_minima" id="id_taxa_min" class="form-control rate-mask" th:value="${parametroAtivo != null ? @fmt.rawDecimal(parametroAtivo.taxaJurosMinima) : '1.50'}">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="id_taxa_max">Taxa Máxima (% a.m.)</label>
+                                        <input type="text" inputmode="numeric" name="taxa_juros_maxima" id="id_taxa_max" class="form-control rate-mask" th:value="${parametroAtivo != null && parametroAtivo.taxaJurosMaxima != null ? @fmt.rawDecimal(parametroAtivo.taxaJurosMaxima) : ''}">
+                                    </div>
+                                </div>
+
+                                <div class="form-group" id="grupo-indexador" style="display: none;">
+                                    <label class="form-label required" for="id_indexador">Indexador de Referência</label>
+                                    <select name="indexador_id" id="id_indexador" class="form-control">
+                                        <option value="">Selecione um indexador...</option>
+                                        <option th:each="t : ${taxas}" th:value="${t.id}" th:text="${t.nome + ' (' + t.valorAtual + '% ' + t.periodicidade + ')'}"
+                                                th:selected="${parametroAtivo != null && parametroAtivo.indexador != null && parametroAtivo.indexador.id == t.id}"></option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">
+                                <i class="fa-solid fa-floppy-disk"></i> Salvar Alterações
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB-ABA 2: CRITÉRIOS DE ANÁLISE (PESOS) -->
+            <div class="tab-pane" id="subtab-criterios">
+                <div class="card">
+                    <div class="card-title" style="flex-wrap: wrap; gap: 1rem;">
+                        <div>
+                            <span><i class="fa-solid fa-scale-balanced" style="color: var(--primary); margin-right: 8px;"></i> Pesos dos Indicadores no Motor de Decisão</span>
+                            <span class="badge" th:classappend="${pesosPersonalizados} ? ' badge-aprovado' : ' badge-em-analise'" style="margin-left: 0.5rem;"
+                                  th:text="${pesosPersonalizados ? 'Configurado para a linha' : 'Pesos padrão'}"></span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 0.65rem;">
+                            <label for="id_criterios_linha" style="font-size: 0.82rem; font-weight: 600; color: var(--text-muted);">Linha de Crédito:</label>
+                            <select id="id_criterios_linha" class="form-control" style="min-width: 240px; padding: 0.45rem 0.75rem;">
+                                <option th:each="l : ${linhas}" th:value="${l.id}" th:text="${l.nome + ' (' + l.categoria + ')'}" th:selected="${linhaSelecionada != null && linhaSelecionada.id == l.id}"></option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <form th:if="${linhaSelecionada != null}" method="post" action="/parametros/pesos/salvar" id="form-pesos-indicadores">
+                        <input type="hidden" name="linha_id" th:value="${linhaSelecionada.id}">
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr><th>Indicador / Fator</th><th style="width: 250px;">Sentido da Análise</th><th style="width: 170px;">Peso no Cálculo (%)</th><th style="width: 120px;">Status</th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="item : ${pesosConfig}">
+                                        <td><strong th:text="${item.nome()}"></strong></td>
+                                        <td>
+                                            <select th:name="'sentido_' + ${item.codigo()}" th:id="'id_sentido_' + ${item.codigo()}" class="form-control" th:attr="data-default-sentido=${item.sentidoPadrao()}" style="padding: 0.45rem 0.65rem; font-size: 0.84rem;">
+                                                <option th:each="sc : ${sentidoChoices}" th:value="${sc.key}" th:text="${sc.value}" th:selected="${item.sentido() == sc.key}"></option>
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <div style="display: flex; align-items: center; gap: 6px;">
+                                                <input type="number" step="0.01" min="0" max="100"
+                                                       th:name="'peso_' + ${item.codigo()}" th:id="'id_peso_' + ${item.codigo()}"
+                                                       class="form-control peso-indicador-input"
+                                                       th:attr="data-codigo=${item.codigo()}, data-default-peso=${@fmt.rawDecimal(item.pesoPadraoPercentual())}"
+                                                       th:value="${@fmt.rawDecimal(item.pesoPercentual())}"
+                                                       th:disabled="${!item.ativo()}" style="padding: 0.45rem 0.65rem; font-weight: 600;">
+                                                <span style="font-weight: 600; color: var(--text-muted);">%</span>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.84rem;">
+                                                <input type="checkbox" th:name="'ativo_' + ${item.codigo()}" th:id="'id_ativo_' + ${item.codigo()}"
+                                                       class="peso-indicador-ativo" th:attr="data-codigo=${item.codigo()}" th:checked="${item.ativo()}">
+                                                <span class="peso-status-text" th:text="${item.ativo() ? 'Ativo' : 'Inativo'}"></span>
+                                            </label>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
+                            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                                <span style="font-size: 0.86rem; color: var(--text-muted);">Total dos pesos ativos:</span>
+                                <span id="soma-pesos-badge" class="badge badge-aprovado" style="font-size: 0.84rem;"><span id="soma-pesos-valor" th:text="${@fmt.num(pesosTotalPercentual, 2)}">100,00</span>%</span>
+                                <small style="font-size: 0.8rem; color: var(--text-muted);">A soma deve totalizar exatamente 100%.</small>
+                            </div>
+                            <div style="display: flex; gap: 0.75rem;">
+                                <button type="button" class="btn btn-secondary" onclick="restaurarPesosPadrao()"><i class="fa-solid fa-rotate-left"></i> Restaurar Padrão</button>
+                                <button type="submit" class="btn btn-primary" id="btn-salvar-pesos"><i class="fa-solid fa-floppy-disk"></i> Salvar Pesos da Linha</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- SUB-ABA 3: POLÍTICAS DE RISCO & ALÇADAS -->
+            <div class="tab-pane" id="subtab-politicas">
+                <div style="display: grid; grid-template-columns: 3fr 2fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                    <div class="card">
+                        <div class="card-title" style="flex-wrap: wrap; gap: 0.75rem;">
+                            <span><i class="fa-solid fa-sitemap" style="color: var(--primary); margin-right: 8px;"></i> Regras de Alçada de Votação</span>
+                            <div style="display: flex; gap: 0.65rem;">
+                                <select id="id_politicas_linha" class="form-control" style="min-width: 200px; padding: 0.4rem 0.75rem; font-size: 0.84rem;">
+                                    <option th:each="l : ${linhas}" th:value="${l.id}" th:text="${l.nome}" th:selected="${linhaSelecionada != null && linhaSelecionada.id == l.id}"></option>
+                                </select>
+                                <button type="button" onclick="limparFormAlcada()" class="btn btn-sm btn-primary"><i class="fa-solid fa-plus"></i> Nova Regra</button>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead><tr><th>Condição</th><th>Faixa de Valor</th><th>Alçada</th><th>Status</th><th style="text-align: right;">Ações</th></tr></thead>
+                                <tbody>
+                                    <tr th:each="r : ${regras}" th:style="${regraSelecionada != null && regraSelecionada.id == r.id ? 'background-color:#eff6ff;' : ''}">
+                                        <td>
+                                            <strong th:text="${r.descricao != null && !r.descricao.isEmpty() ? r.descricao : 'Regra de Alçada'}"></strong>
+                                            <div style="font-size: 0.73rem; color: var(--text-muted);" th:if="${!#strings.isEmpty(r.riscosDisplay)}" th:text="'Risco: ' + ${r.riscosDisplay}"></div>
+                                            <div style="font-size: 0.73rem; color: var(--text-muted);" th:if="${!#strings.isEmpty(r.tiposGarantiaDisplay)}" th:text="'Garantia: ' + ${r.tiposGarantiaDisplay}"></div>
+                                        </td>
+                                        <td style="white-space: nowrap;" th:text="${'R$ ' + @fmt.moeda(r.valorMinimo) + (r.valorMaximo != null ? ' a R$ ' + @fmt.moeda(r.valorMaximo) : ' em diante')}"></td>
+                                        <td>
+                                            <span class="badge badge-em-analise" th:text="${r.nivelBadgeLabel}"></span>
+                                            <div style="font-size: 0.72rem; color: var(--text-muted);" th:text="${r.aprovadorFinal}"></div>
+                                        </td>
+                                        <td>
+                                            <span th:if="${r.ativo}" class="badge badge-aprovado">Ativo</span>
+                                            <span th:unless="${r.ativo}" class="badge badge-cancelada">Inativo</span>
+                                        </td>
+                                        <td style="text-align: right; white-space: nowrap;">
+                                            <a th:href="@{/parametros#politicas(linha_id=${linhaSelecionada.id}, regra_id=${r.id})}" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-pen-to-square"></i></a>
+                                            <form method="post" th:action="@{/parametros/alcada/{id}/excluir(id=${r.id})}" style="display:inline;" onsubmit="return confirm('Excluir esta regra de alçada?');">
+                                                <button type="submit" class="btn btn-sm btn-danger"><i class="fa-solid fa-trash"></i></button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card" style="border: 2px solid var(--primary-border);">
+                        <div class="card-title"><span id="titulo-form-alcada"><i class="fa-solid fa-sliders" style="color: var(--primary); margin-right: 8px;"></i> <span th:text="${regraSelecionada != null ? 'Editar Regra de Alçada' : 'Nova Regra de Alçada'}"></span></span></div>
+                        <form th:if="${linhaSelecionada != null}" method="post" action="/parametros/alcada/salvar" id="form-regra-alcada">
+                            <input type="hidden" name="linha_id" th:value="${linhaSelecionada.id}">
+                            <input type="hidden" name="regra_id" id="id_regra_id" th:value="${regraSelecionada != null ? regraSelecionada.id : ''}">
+
+                            <div class="form-group">
+                                <label class="form-label" for="id_regra_desc">Condição / Descrição da Regra</label>
+                                <input type="text" name="descricao" id="id_regra_desc" class="form-control" th:value="${regraSelecionada != null ? regraSelecionada.descricao : ''}">
+                            </div>
+
+                            <div class="form-grid-2">
+                                <div class="form-group">
+                                    <label class="form-label required" for="id_regra_nivel">Nível Exigido</label>
+                                    <select name="niveis_exigidos" id="id_regra_nivel" class="form-control">
+                                        <option th:each="nc : ${niveisChoices}" th:value="${nc.key}" th:text="${nc.value}" th:selected="${regraSelecionada != null && regraSelecionada.niveisExigidos == nc.key}"></option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Status</label>
+                                    <div style="display:flex;align-items:center;gap:8px;margin-top:8px;">
+                                        <input type="checkbox" name="ativo" id="id_regra_ativo" th:checked="${regraSelecionada == null or regraSelecionada.ativo}">
+                                        <label for="id_regra_ativo">Regra Ativa</label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-grid-2">
+                                <div class="form-group"><label class="form-label">Valor Mín. (R$)</label><input type="text" name="valor_minimo" id="id_regra_val_min" class="form-control money-mask" th:value="${regraSelecionada != null ? @fmt.rawDecimal(regraSelecionada.valorMinimo) : '0'}"></div>
+                                <div class="form-group"><label class="form-label">Valor Máx. (R$)</label><input type="text" name="valor_maximo" id="id_regra_val_max" class="form-control money-mask" th:value="${regraSelecionada != null && regraSelecionada.valorMaximo != null ? @fmt.rawDecimal(regraSelecionada.valorMaximo) : ''}"></div>
+                            </div>
+
+                            <div class="form-grid-2">
+                                <div class="form-group"><label class="form-label">Endividamento Mín. (%)</label><input type="number" step="0.01" name="endividamento_minimo" id="id_regra_endiv_min" class="form-control" th:value="${regraSelecionada != null && regraSelecionada.endividamentoMinimo != null ? @fmt.rawDecimal(regraSelecionada.endividamentoMinimo) : ''}"></div>
+                                <div class="form-group"><label class="form-label">Endividamento Máx. (%)</label><input type="number" step="0.01" name="endividamento_maximo" id="id_regra_endiv_max" class="form-control" th:value="${regraSelecionada != null && regraSelecionada.endividamentoMaximo != null ? @fmt.rawDecimal(regraSelecionada.endividamentoMaximo) : ''}"></div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label">Risco do Proponente</label>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem;">
+                                    <label th:each="rc : ${riscoChoices}" style="display:flex;align-items:center;gap:6px;font-size:0.8rem;padding:0.4rem;border:1px solid var(--border-color);border-radius:6px;">
+                                        <input type="checkbox" name="riscos_proponente" th:value="${rc.key}" th:checked="${regraSelecionada != null && regraSelecionada.riscosList.contains(rc.key)}">
+                                        <span th:text="${rc.value}"></span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="form-grid-2">
+                                <div class="form-group"><label class="form-label">Cobertura Garantia Real Mín. (%)</label><input type="number" step="0.01" name="cobertura_garantia_minima" id="id_regra_cob_min" class="form-control" th:value="${regraSelecionada != null && regraSelecionada.coberturaGarantiaMinima != null ? @fmt.rawDecimal(regraSelecionada.coberturaGarantiaMinima) : ''}"></div>
+                                <div class="form-group"><label class="form-label">Cobertura Garantia Real Máx. (%)</label><input type="number" step="0.01" name="cobertura_garantia_maxima" id="id_regra_cob_max" class="form-control" th:value="${regraSelecionada != null && regraSelecionada.coberturaGarantiaMaxima != null ? @fmt.rawDecimal(regraSelecionada.coberturaGarantiaMaxima) : ''}"></div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label">Tipos de Garantia</label>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem;">
+                                    <label th:each="gc : ${garantiaChoices}" style="display:flex;align-items:center;gap:6px;font-size:0.78rem;padding:0.4rem;border:1px solid var(--border-color);border-radius:6px;">
+                                        <input type="checkbox" name="tipos_garantia" th:value="${gc.key}" th:checked="${regraSelecionada != null && regraSelecionada.tiposGarantiaList.contains(gc.key)}">
+                                        <span th:text="${gc.value}"></span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;"><i class="fa-solid fa-floppy-disk"></i> Salvar Regra de Alçada</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title"><span><i class="fa-solid fa-lock" style="color: var(--primary); margin-right: 8px;"></i> Restrições Automáticas</span></div>
+                    <div class="form-grid-2" style="font-size: 0.86rem;">
+                        <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border-color);padding-bottom:0.5rem;"><span>Cliente com Inadimplência Interna</span><span class="badge badge-reprovado">Reprovação Imediata</span></div>
+                        <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border-color);padding-bottom:0.5rem;"><span>Protestos / SCR últimos 12 meses</span><span class="badge badge-ressalva">Ressalva Obrigatória</span></div>
+                        <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border-color);padding-bottom:0.5rem;"><span>Ações Judiciais Executivas</span><span class="badge badge-ressalva">Alçada Nível 3+</span></div>
+                        <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border-color);padding-bottom:0.5rem;"><span>Cobertura Garantia &lt; 50%</span><span class="badge badge-ressalva">Exigir Avalista</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB-ABA 4: TAXAS E ÍNDICES -->
+            <div class="tab-pane" id="subtab-taxas">
+                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem;">
+                    <div class="card">
+                        <div class="card-title"><span><i class="fa-solid fa-chart-line" style="color: var(--primary); margin-right: 8px;"></i> Taxas e Índices de Mercado Cadastrados</span></div>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead><tr><th>Nome</th><th>Tipo</th><th>Fonte</th><th>Último Valor</th><th>Periodicidade</th><th>Atualização</th></tr></thead>
+                                <tbody>
+                                    <tr th:each="t : ${taxas}">
+                                        <td><strong th:text="${t.nome}"></strong></td>
+                                        <td th:text="${t.tipo}"></td>
+                                        <td th:text="${t.fonte}"></td>
+                                        <td><strong style="color: var(--primary);" th:text="${@fmt.num(t.valorAtual, 2) + '%'}"></strong></td>
+                                        <td th:text="${t.periodicidade}"></td>
+                                        <td th:text="${@fmt.data(t.dataAtualizacao)}"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title"><span><i class="fa-solid fa-pen" style="color: var(--primary); margin-right: 8px;"></i> Atualizar Taxa / Índice</span></div>
+                        <form method="post" action="/parametros/taxa/salvar">
+                            <div class="form-group">
+                                <label class="form-label required" for="id_taxa_select">Taxa / Índice</label>
+                                <select name="nome" id="id_taxa_select" class="form-control" required>
+                                    <option value="CDI">CDI</option>
+                                    <option value="Selic">Selic</option>
+                                    <option value="IPCA">IPCA</option>
+                                    <option value="TR">TR</option>
+                                    <option value="TJLP">TJLP</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label required" for="id_taxa_val">Novo Valor (%)</label>
+                                <input type="number" step="0.0001" name="valor" id="id_taxa_val" class="form-control" placeholder="Ex: 13.15" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="id_taxa_per">Periodicidade</label>
+                                <select name="periodicidade" id="id_taxa_per" class="form-control">
+                                    <option value="a.a.">ao ano (a.a.)</option>
+                                    <option value="a.m.">ao mês (a.m.)</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-primary" style="width: 100%;"><i class="fa-solid fa-rotate"></i> Atualizar Índice</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB-ABA 5: DOCUMENTAÇÃO -->
+            <div class="tab-pane" id="subtab-documentacao">
+                <div style="display: grid; grid-template-columns: 3fr 2fr; gap: 1.5rem;">
+                    <div class="card">
+                        <div class="card-title" style="flex-wrap: wrap; gap: 0.75rem;">
+                            <div>
+                                <span><i class="fa-solid fa-folder-tree" style="color: var(--primary); margin-right: 8px;"></i> Regras de Documentação por Linha</span>
+                                <span class="badge badge-aprovado" id="badge-docs-obrigatorios" th:text="${docsObrigatoriosCount + ' Obrigatório(s)'}"></span>
+                                <span class="badge badge-em-analise" id="badge-docs-opcionais" th:text="${docsOpcionaisCount + ' Opcional(is)'}"></span>
+                            </div>
+                            <select id="id_doc_linha" class="form-control" style="min-width: 210px; padding: 0.4rem 0.75rem; font-size: 0.84rem;">
+                                <option th:each="l : ${linhas}" th:value="${l.id}" th:text="${l.nome}" th:selected="${linhaSelecionada != null && linhaSelecionada.id == l.id}"></option>
+                            </select>
+                        </div>
+
+                        <form th:if="${linhaSelecionada != null}" method="post" action="/parametros/documentacao/salvar">
+                            <input type="hidden" name="linha_id" th:value="${linhaSelecionada.id}">
+                            <div class="table-responsive">
+                                <table class="data-table">
+                                    <thead><tr><th>Documento</th><th>Tipo</th><th>Validade</th><th>Exigência na Linha</th></tr></thead>
+                                    <tbody>
+                                        <tr th:each="item : ${documentacaoConfig}">
+                                            <td><strong th:text="${item.documento().nome}"></strong></td>
+                                            <td><span class="badge badge-cancelada" th:text="${item.documento().categoria}"></span></td>
+                                            <td><input type="text" th:name="'validade_' + ${item.documento().id}" class="form-control" th:value="${item.validade()}" style="padding:0.4rem 0.6rem;font-size:0.82rem;"></td>
+                                            <td>
+                                                <select th:name="'exigencia_' + ${item.documento().id}" class="form-control doc-exigencia-select" style="padding:0.4rem 0.6rem;font-size:0.82rem;font-weight:600;">
+                                                    <option value="NAO_EXIGIDO" th:selected="${item.exigencia() == 'NAO_EXIGIDO'}">Não exigido</option>
+                                                    <option value="OBRIGATORIO" th:selected="${item.exigencia() == 'OBRIGATORIO'}">Obrigatório</option>
+                                                    <option value="OPCIONAL" th:selected="${item.exigencia() == 'OPCIONAL'}">Opcional</option>
+                                                </select>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div style="display: flex; justify-content: flex-end; margin-top: 1.25rem;">
+                                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Salvar Documentação da Linha</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+                        <div class="card" style="border: 2px solid var(--primary-border);">
+                            <div class="card-title"><span><i class="fa-solid fa-file-circle-plus" style="color: var(--primary); margin-right: 8px;"></i> Novo Tipo de Documento</span></div>
+                            <form method="post" action="/parametros/documentacao/tipo/salvar">
+                                <input type="hidden" name="linha_id" th:value="${linhaSelecionada != null ? linhaSelecionada.id : ''}">
+                                <div class="form-group">
+                                    <label class="form-label required">Nome do Documento</label>
+                                    <input type="text" name="nome" class="form-control" placeholder="Ex: CAF / DAP, Laudo Agronômico" required>
+                                </div>
+                                <div class="form-grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label">Categoria</label>
+                                        <select name="categoria" class="form-control">
+                                            <option th:each="c : ${categoriaDocChoices}" th:value="${c.key}" th:text="${c.value}"></option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Validade</label>
+                                        <input type="text" name="validade_recomendada" class="form-control" placeholder="Ex: 30 dias">
+                                    </div>
+                                </div>
+                                <div class="form-group" th:if="${linhaSelecionada != null}">
+                                    <label class="form-label">Vincular à linha selecionada</label>
+                                    <select name="aplicar_na_linha" class="form-control">
+                                        <option value="">Apenas cadastrar no catálogo</option>
+                                        <option value="OBRIGATORIO">Vincular como Obrigatório</option>
+                                        <option value="OPCIONAL">Vincular como Opcional</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="btn btn-primary" style="width: 100%;"><i class="fa-solid fa-plus"></i> Cadastrar Tipo de Documento</button>
+                            </form>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-title"><span th:text="'Tipos de Documento (' + ${#lists.size(tiposDocumento)} + ')'"></span></div>
+                            <div style="display: flex; flex-direction: column; gap: 0.5rem; max-height: 280px; overflow-y: auto;">
+                                <div th:each="doc : ${tiposDocumento}" style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.65rem; border: 1px solid var(--border-color); border-radius: 6px; font-size: 0.82rem;">
+                                    <div>
+                                        <strong th:text="${doc.nome}"></strong>
+                                        <div style="font-size: 0.72rem; color: var(--text-muted);" th:text="${doc.categoria}"></div>
+                                    </div>
+                                    <form method="post" th:action="@{/parametros/documentacao/tipo/{id}/excluir(id=${doc.id})}" onsubmit="return confirm('Remover este tipo de documento?');">
+                                        <input type="hidden" name="linha_id" th:value="${linhaSelecionada != null ? linhaSelecionada.id : ''}">
+                                        <button type="submit" class="btn btn-sm btn-danger"><i class="fa-solid fa-trash"></i></button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+    function atualizarVisibilidadeIndexador() {
+        const sacPos = document.getElementById('id_sistema_SAC_POS');
+        const spv = document.getElementById('id_sistema_SPV');
+        const grupo = document.getElementById('grupo-indexador');
+        const sel = document.getElementById('id_indexador');
+        if (!grupo || !sel) return;
+        const exige = (sacPos && sacPos.checked) || (spv && spv.checked);
+        grupo.style.display = exige ? 'block' : 'none';
+        sel.required = exige;
+        if (!exige) sel.value = '';
+    }
+    function limparFormLinha() {
+        document.getElementById('id_form_linha_id').value = '';
+        document.getElementById('id_linha_nome').value = '';
+        document.getElementById('id_linha_desc').value = '';
+        document.getElementById('id_linha_status').checked = true;
+        document.querySelectorAll('input[name="sistemas_amortizacao"]').forEach(cb => cb.checked = false);
+        atualizarVisibilidadeIndexador();
+        document.getElementById('id_linha_nome').focus();
+    }
+    function limparFormAlcada() {
+        document.getElementById('id_regra_id').value = '';
+        document.getElementById('id_regra_desc').value = '';
+        document.getElementById('id_regra_nivel').value = '1';
+        document.getElementById('id_regra_ativo').checked = true;
+        document.getElementById('id_regra_val_min').value = '0';
+        document.getElementById('id_regra_val_max').value = '';
+        document.getElementById('id_regra_endiv_min').value = '';
+        document.getElementById('id_regra_endiv_max').value = '';
+        document.getElementById('id_regra_cob_min').value = '';
+        document.getElementById('id_regra_cob_max').value = '';
+        document.querySelectorAll('input[name="riscos_proponente"]').forEach(cb => cb.checked = false);
+        document.querySelectorAll('input[name="tipos_garantia"]').forEach(cb => cb.checked = false);
+    }
+    function atualizarSomaPesos() {
+        const inputs = document.querySelectorAll('.peso-indicador-input');
+        const badge = document.getElementById('soma-pesos-badge');
+        const valorSpan = document.getElementById('soma-pesos-valor');
+        const btn = document.getElementById('btn-salvar-pesos');
+        if (!inputs.length || !badge) return;
+        let soma = 0;
+        inputs.forEach(input => {
+            const cod = input.getAttribute('data-codigo');
+            const cb = document.getElementById(`id_ativo_${cod}`);
+            const ativo = cb ? cb.checked : true;
+            input.disabled = !ativo;
+            const st = cb ? cb.parentElement.querySelector('.peso-status-text') : null;
+            if (st) st.textContent = ativo ? 'Ativo' : 'Inativo';
+            if (ativo) {
+                const v = parseFloat((input.value || '0').replace(',', '.'));
+                if (!isNaN(v)) soma += v;
+            }
+        });
+        const r = Math.round(soma * 100) / 100;
+        valorSpan.textContent = r.toFixed(2).replace('.', ',');
+        const ok = Math.abs(r - 100) < 0.001;
+        badge.classList.remove('badge-aprovado', 'badge-reprovado');
+        badge.classList.add(ok ? 'badge-aprovado' : 'badge-reprovado');
+        if (btn) btn.disabled = !ok;
+    }
+    function restaurarPesosPadrao() {
+        document.querySelectorAll('.peso-indicador-input').forEach(input => {
+            const cod = input.getAttribute('data-codigo');
+            const cb = document.getElementById(`id_ativo_${cod}`);
+            if (cb) cb.checked = true;
+            input.disabled = false;
+            input.value = input.getAttribute('data-default-peso');
+        });
+        atualizarSomaPesos();
+    }
+    document.querySelectorAll('input[name="sistemas_amortizacao"]').forEach(cb => cb.addEventListener('change', atualizarVisibilidadeIndexador));
+    document.querySelectorAll('.peso-indicador-input').forEach(i => i.addEventListener('input', atualizarSomaPesos));
+    document.querySelectorAll('.peso-indicador-ativo').forEach(c => c.addEventListener('change', atualizarSomaPesos));
+    atualizarVisibilidadeIndexador();
+    atualizarSomaPesos();
+
+    document.getElementById('id_criterios_linha')?.addEventListener('change', e => window.location.href = `?linha_id=${e.target.value}#criterios`);
+    document.getElementById('id_politicas_linha')?.addEventListener('change', e => window.location.href = `?linha_id=${e.target.value}#politicas`);
+    document.getElementById('id_doc_linha')?.addEventListener('change', e => window.location.href = `?linha_id=${e.target.value}#documentacao`);
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (window.location.hash) {
+            const h = window.location.hash.substring(1);
+            document.querySelector(`.tab-btn[data-target="subtab-${h}"]`)?.click();
+        }
+    });
+</script>
+</body>
+</html>

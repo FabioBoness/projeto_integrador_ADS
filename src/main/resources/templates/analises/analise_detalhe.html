@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="pt-br" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="'Análise da Proposta ' + ${proposta.numeroProposta} + ' - Sistema de Análise e Risco de Crédito'">Análise da Proposta</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="app-layout">
+    <aside th:replace="~{fragments/layout :: sidebar}"></aside>
+    <main class="app-main">
+        <header th:replace="~{fragments/layout :: header('Análise / ' + ${proposta.numeroProposta})}"></header>
+
+        <div class="page-container">
+            <div th:replace="~{fragments/layout :: messages}"></div>
+
+            <!-- Cabeçalho Fixo da Proposta -->
+            <div class="card" style="margin-bottom: 1.5rem; background: #fff;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+                    <div>
+                        <h1 class="page-title" style="font-size: 1.35rem; display: flex; align-items: center; gap: 10px;">
+                            <span>Nº da Proposta: <strong th:text="${proposta.numeroProposta}">PROP</strong></span>
+                            <span th:if="${proposta.status.name() == 'EM_ANALISE'}" class="badge badge-em-analise">Em análise</span>
+                            <span th:if="${proposta.status.name() == 'APROVADO'}" class="badge badge-aprovado">Aprovado</span>
+                            <span th:if="${proposta.status.name() == 'REPROVADO'}" class="badge badge-reprovado">Reprovado</span>
+                            <span th:if="${proposta.status.name() == 'APROVADO_COM_RESSALVA'}" class="badge badge-ressalva">Aprovado com ressalva</span>
+                            <span th:if="${proposta.status.name() == 'CANCELADA'}" class="badge badge-cancelada">Cancelada</span>
+                        </h1>
+                    </div>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <a th:if="${propostaAnterior != null}" th:href="@{/analises/{id}(id=${propostaAnterior.id})}" class="btn btn-sm btn-secondary">
+                            <i class="fa-solid fa-chevron-left"></i> Proposta anterior
+                        </a>
+                        <a th:if="${propostaProxima != null}" th:href="@{/analises/{id}(id=${propostaProxima.id})}" class="btn btn-sm btn-secondary">
+                            Próxima proposta <i class="fa-solid fa-chevron-right"></i>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="form-grid-4" style="font-size: 0.85rem;">
+                    <div>
+                        <span style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; font-weight: 600;">Cliente</span>
+                        <div style="font-weight: 700;" th:text="${proposta.cliente.nome}"></div>
+                        <div style="color: var(--text-muted); font-size: 0.78rem;" th:text="${proposta.cliente.cpfCnpj + ' (' + proposta.cliente.tipoPessoa.descricao + ')'}"></div>
+                    </div>
+                    <div>
+                        <span style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; font-weight: 600;">Linha de Crédito</span>
+                        <div style="font-weight: 700; color: var(--primary);" th:text="${proposta.operacao != null ? proposta.operacao.linhaCredito.nome : proposta.linhaCredito.nome}"></div>
+                        <div style="color: var(--text-muted); font-size: 0.78rem;" th:text="${proposta.operacao != null ? proposta.operacao.linhaCredito.categoria : proposta.linhaCredito.categoria}"></div>
+                    </div>
+                    <div>
+                        <span style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; font-weight: 600;">Valor Solicitado</span>
+                        <div style="font-weight: 800; font-size: 1.1rem;" th:text="'R$ ' + ${@fmt.moeda(proposta.valorSolicitado)}"></div>
+                        <div style="color: var(--text-muted); font-size: 0.78rem;" th:text="'Prazo: ' + ${proposta.prazoMeses} + ' meses'"></div>
+                    </div>
+                    <div>
+                        <span style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; font-weight: 600;">Data de Cadastro</span>
+                        <div style="font-weight: 700;" th:text="${@fmt.data(proposta.dataCadastro)}"></div>
+                        <div style="color: var(--text-muted); font-size: 0.78rem;">Alçada Exigida: <strong th:text="'Nível ' + ${proposta.nivelVotacaoExigido}"></strong></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5 Abas de Navegação -->
+            <div class="nav-tabs">
+                <button class="tab-btn active" data-target="tab-dados"><i class="fa-solid fa-file-invoice"></i> Dados da Proposta</button>
+                <button class="tab-btn" data-target="tab-financeira"><i class="fa-solid fa-chart-line"></i> Análise Financeira</button>
+                <button class="tab-btn" data-target="tab-risco"><i class="fa-solid fa-shield-halved"></i> Análise de Risco</button>
+                <button class="tab-btn" data-target="tab-votacao"><i class="fa-solid fa-check-to-slot"></i> Parecer e Votação</button>
+                <button class="tab-btn" data-target="tab-documentos"><i class="fa-solid fa-folder-open"></i> Documentos</button>
+            </div>
+
+            <!-- ABA 1: DADOS DA PROPOSTA -->
+            <div class="tab-pane active" id="tab-dados">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                    <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+                        <div class="card">
+                            <div class="card-title">
+                                <span><i class="fa-solid fa-user" style="color: var(--primary); margin-right: 8px;"></i> Dados do Cliente</span>
+                                <span class="badge badge-em-analise" th:text="'Score: ' + ${proposta.cliente.score} + ' | Rating: ' + ${proposta.cliente.rating}"></span>
+                            </div>
+                            <div class="form-grid-3" style="font-size: 0.86rem; row-gap: 0.8rem;">
+                                <div><span style="color: var(--text-muted);">Nome / Razão Social:</span><br><strong th:text="${proposta.cliente.nome}"></strong></div>
+                                <div><span style="color: var(--text-muted);">CPF / CNPJ:</span><br><strong th:text="${proposta.cliente.cpfCnpj}"></strong></div>
+                                <div><span style="color: var(--text-muted);">Natureza:</span><br><span th:text="${proposta.cliente.tipoPessoa.descricao}"></span></div>
+                            </div>
+                            <div style="border-top: 1px solid var(--border-color); margin-top: 1rem; padding-top: 0.9rem;">
+                                <strong style="font-size: 0.82rem; color: var(--primary); display: block; margin-bottom: 0.65rem;">Dados Financeiros do Proponente</strong>
+                                <div class="form-grid-2" style="font-size: 0.86rem; row-gap: 0.75rem;">
+                                    <div><span style="color: var(--text-muted);">Receita Bruta Mensal:</span><br><strong style="color: var(--success-text);" th:text="'R$ ' + ${@fmt.moeda(proposta.cliente.rendaMensal)}"></strong></div>
+                                    <div><span style="color: var(--text-muted);">Despesa Mensal:</span><br><strong style="color: var(--danger-text);" th:text="'R$ ' + ${@fmt.moeda(proposta.cliente.despesaMensal)}"></strong></div>
+                                    <div><span style="color: var(--text-muted);">Patrimônio Líquido:</span><br><strong th:text="'R$ ' + ${@fmt.moeda(proposta.cliente.patrimonioTotal)}"></strong></div>
+                                    <div><span style="color: var(--text-muted);">Endividamento Atual:</span><br><strong th:text="'R$ ' + ${@fmt.moeda(proposta.cliente.endividamentoAtual)}"></strong></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-title">
+                                <span><i class="fa-solid fa-file-contract" style="color: var(--primary); margin-right: 8px;"></i> Dados da Proposta</span>
+                            </div>
+                            <div class="form-grid-2" style="font-size: 0.86rem; row-gap: 0.8rem;">
+                                <div><span style="color: var(--text-muted);">Linha de Crédito:</span><br><strong th:text="${proposta.operacao != null ? proposta.operacao.linhaCredito.nome : proposta.linhaCredito.nome}"></strong></div>
+                                <div><span style="color: var(--text-muted);">Valor Solicitado:</span><br><strong th:text="'R$ ' + ${@fmt.moeda(proposta.valorSolicitado)}"></strong></div>
+                                <div><span style="color: var(--text-muted);">Prazo:</span><br><span th:text="${proposta.prazoMeses + ' meses'}"></span></div>
+                                <div><span style="color: var(--text-muted);">Carência:</span><br><span th:text="${simulacao.carenciaMeses() + ' meses'}"></span></div>
+                                <div><span style="color: var(--text-muted);">Taxa de Juros:</span><br><span th:text="${@fmt.num(proposta.taxaJurosMensal, 2) + '% a.m. (' + @fmt.num(simulacao.dto().taxaAnualEquivalente(), 2) + '% a.a.)'}"></span></div>
+                                <div>
+                                    <span style="color: var(--text-muted);">Sistema de Amortização:</span><br>
+                                    <span th:text="${proposta.operacao != null ? proposta.operacao.sistemaAmortizacao.descricao : proposta.sistemaAmortizacao.descricao}"></span>
+                                    <div th:if="${simulacao.indexadorNome() != null}" style="color: var(--primary); font-weight: 600; font-size: 0.78rem;"
+                                         th:text="'Indexador: ' + ${simulacao.indexadorNome()} + ' (' + ${@fmt.num(simulacao.indexadorValor(), 2)} + '% ' + ${simulacao.indexadorPeriodicidade()} + ')'"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-title">
+                                <span><i class="fa-solid fa-shield-halved" style="color: var(--primary); margin-right: 8px;"></i> Garantias da Operação</span>
+                            </div>
+                            <div style="font-size: 0.86rem; display: flex; flex-direction: column; gap: 0.55rem;">
+                                <div th:each="g : ${garantias}" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.45rem;">
+                                    <div>
+                                        <strong th:text="${g.tipoGarantia}"></strong>
+                                        <div style="font-size: 0.76rem; color: var(--text-muted);" th:text="'Cobertura: ' + ${@fmt.num(g.percentualCobertura, 1)} + '%'"></div>
+                                    </div>
+                                    <strong th:text="'R$ ' + ${@fmt.moeda(g.valorGarantia)}"></strong>
+                                </div>
+                                <span th:if="${#lists.isEmpty(garantias)}" style="color: var(--text-muted);">Nenhuma garantia informada para esta operação.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+                        <div class="card">
+                            <div class="card-title">
+                                <span><i class="fa-solid fa-chart-simple" style="color: var(--primary); margin-right: 8px;"></i> Indicadores Financeiros Rápidos</span>
+                            </div>
+                            <div class="form-grid-4" style="text-align: center;">
+                                <div style="padding: 0.75rem; background: var(--bg-subtle); border-radius: var(--radius-md);">
+                                    <div style="font-size: 0.75rem; color: var(--text-muted);">Endividamento</div>
+                                    <div style="font-size: 1.15rem; font-weight: 800; color: var(--primary);" th:text="${@fmt.num(analise.endividamentoProjetado, 1) + '%'}"></div>
+                                    <span class="badge badge-aprovado" style="font-size: 0.65rem;">Projetado</span>
+                                </div>
+                                <div style="padding: 0.75rem; background: var(--bg-subtle); border-radius: var(--radius-md);">
+                                    <div style="font-size: 0.75rem; color: var(--text-muted);">Liquidez Est.</div>
+                                    <div style="font-size: 1.15rem; font-weight: 800; color: var(--primary);" th:text="${@fmt.num(analise.liquidez, 2)}"></div>
+                                    <span class="badge badge-aprovado" style="font-size: 0.65rem;">Índice</span>
+                                </div>
+                                <div style="padding: 0.75rem; background: var(--bg-subtle); border-radius: var(--radius-md);">
+                                    <div style="font-size: 0.75rem; color: var(--text-muted);">Solvência</div>
+                                    <div style="font-size: 1.15rem; font-weight: 800; color: var(--primary);" th:text="${@fmt.num(analise.solvencia, 2)}"></div>
+                                    <span class="badge badge-aprovado" style="font-size: 0.65rem;">Índice</span>
+                                </div>
+                                <div style="padding: 0.75rem; background: var(--bg-subtle); border-radius: var(--radius-md);">
+                                    <div style="font-size: 0.75rem; color: var(--text-muted);">Capacidade Pag.</div>
+                                    <div style="font-size: 1rem; font-weight: 800; color: var(--primary);" th:text="'R$ ' + ${@fmt.moeda(analise.capacidadePagamento)}"></div>
+                                    <span class="badge badge-aprovado" style="font-size: 0.65rem;">Líquida</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-title">
+                                <span><i class="fa-solid fa-clock-rotate-left" style="color: var(--primary); margin-right: 8px;"></i> Histórico do Proponente</span>
+                            </div>
+                            <div style="font-size: 0.86rem; display: flex; flex-direction: column; gap: 0.65rem;">
+                                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-color); padding-bottom: 0.4rem;">
+                                    <span style="color: var(--text-muted);">Outras propostas registradas:</span>
+                                    <strong th:text="${histTotalAnteriores + ' operação(ões)'}"></strong>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-color); padding-bottom: 0.4rem;">
+                                    <span style="color: var(--text-muted);">Propostas aprovadas:</span>
+                                    <strong style="color: var(--success-text);" th:text="${histAprovadas}"></strong>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-color); padding-bottom: 0.4rem;">
+                                    <span style="color: var(--text-muted);">Propostas reprovadas:</span>
+                                    <strong style="color: var(--danger-text);" th:text="${histReprovadas}"></strong>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-color); padding-bottom: 0.4rem;">
+                                    <span style="color: var(--text-muted);">Situação Cadastral:</span>
+                                    <strong th:if="${histPossuiRestricao}" style="color: var(--danger-text);">Restrição / Inadimplência apontada</strong>
+                                    <strong th:unless="${histPossuiRestricao}" style="color: var(--success-text);">Cliente Ativo (Sem Restrições)</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-title">
+                                <span><i class="fa-solid fa-note-sticky" style="color: var(--primary); margin-right: 8px;"></i> Parecer do Proponente</span>
+                            </div>
+                            <p style="font-size: 0.86rem; color: var(--text-main); line-height: 1.6; white-space: pre-line;"
+                               th:text="${(proposta.parecerProponente != null && !proposta.parecerProponente.isEmpty()) ? proposta.parecerProponente : (proposta.observacoes != null && !proposta.observacoes.isEmpty() ? proposta.observacoes : 'Nenhum parecer informado no cadastro da proposta.')}"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ABA 2: ANÁLISE FINANCEIRA -->
+            <div class="tab-pane" id="tab-financeira">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                    <div class="card">
+                        <div class="card-title"><span><i class="fa-solid fa-file-invoice-dollar" style="color: var(--primary); margin-right: 8px;"></i> Resumo Financeiro</span></div>
+                        <div class="form-grid-4" style="font-size: 0.86rem; text-align: center;">
+                            <div><span style="color: var(--text-muted); font-size: 0.75rem;">Valor Solicitado</span><div style="font-weight: 800; font-size: 1.05rem;" th:text="'R$ ' + ${@fmt.moeda(simulacao.dto().valorFinanciado())}"></div></div>
+                            <div><span style="color: var(--text-muted); font-size: 0.75rem;">Taxa Efetiva</span><div style="font-weight: 800; font-size: 1.05rem; color: var(--success-text);" th:text="${@fmt.num(simulacao.dto().taxaJurosMensal(), 2) + '% a.m.'}"></div></div>
+                            <div><span style="color: var(--text-muted); font-size: 0.75rem;">Prazo</span><div style="font-weight: 800; font-size: 1.05rem;" th:text="${simulacao.dto().prazoMeses() + ' meses'}"></div></div>
+                            <div><span style="color: var(--text-muted); font-size: 0.75rem;">Valor Total c/ Juros</span><div style="font-weight: 800; font-size: 1.05rem; color: var(--primary);" th:text="'R$ ' + ${@fmt.moeda(simulacao.dto().valorTotalOperacao())}"></div></div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title"><span><i class="fa-solid fa-calculator" style="color: var(--primary); margin-right: 8px;"></i> Indicadores Financeiros</span></div>
+                        <div class="form-grid-3" style="font-size: 0.86rem; row-gap: 0.75rem;">
+                            <div><span style="color: var(--text-muted);">Valor Presente (VP):</span><br><strong th:text="'R$ ' + ${@fmt.moeda(simulacao.dto().valorFinanciado())}"></strong></div>
+                            <div><span style="color: var(--text-muted);">Custo Efetivo Total (CET):</span><br><strong style="color: var(--primary);" th:text="${@fmt.num(simulacao.dto().cetAnualEstimado(), 2) + '% a.a.'}"></strong></div>
+                            <div><span style="color: var(--text-muted);">Taxa Anual Equivalente:</span><br><strong th:text="${@fmt.num(simulacao.dto().taxaAnualEquivalente(), 2) + '% a.a.'}"></strong></div>
+                            <div><span style="color: var(--text-muted);">IOF Estimado:</span><br><strong th:text="'R$ ' + ${@fmt.moeda(simulacao.dto().iofEstimado())}"></strong></div>
+                            <div><span style="color: var(--text-muted);">Seguro Prestamista Est.:</span><br><strong th:text="'R$ ' + ${@fmt.moeda(simulacao.dto().seguroEstimado())}"></strong></div>
+                            <div><span style="color: var(--text-muted);">Total de Juros:</span><br><strong style="color: var(--danger-text);" th:text="'R$ ' + ${@fmt.moeda(simulacao.dto().totalJuros())}"></strong></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem;">
+                    <div class="card">
+                        <div class="card-title">
+                            <span><i class="fa-solid fa-table-list" style="color: var(--primary); margin-right: 8px;"></i> Simulação do Financiamento</span>
+                            <span class="badge" style="background: #eff6ff; color: #1e40af;" th:text="${simulacao.dto().sistemaAmortizacao().descricao}"></span>
+                        </div>
+                        <div class="table-responsive" style="max-height: 380px;">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Nº</th>
+                                        <th>Data Vencimento</th>
+                                        <th>Saldo Devedor</th>
+                                        <th>Amortização</th>
+                                        <th>Juros</th>
+                                        <th>Prestação</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="par : ${simulacao.dto().parcelas()}">
+                                        <td th:text="${par.numero()}"></td>
+                                        <td th:text="${@fmt.data(par.dataVencimento())}"></td>
+                                        <td th:text="'R$ ' + ${@fmt.moeda(par.saldoDevedor())}"></td>
+                                        <td th:text="'R$ ' + ${@fmt.moeda(par.amortizacao())}"></td>
+                                        <td style="color: var(--danger-text);" th:text="'R$ ' + ${@fmt.moeda(par.juros())}"></td>
+                                        <td><strong th:text="'R$ ' + ${@fmt.moeda(par.prestacao())}"></strong></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title"><span><i class="fa-solid fa-chart-pie" style="color: var(--primary); margin-right: 8px;"></i> Composição de Custo</span></div>
+                        <div style="position: relative; width: 220px; height: 220px; margin: 1.5rem auto;">
+                            <canvas id="custoChart"></canvas>
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 0.75rem; font-size: 0.85rem; margin-top: 1rem;">
+                            <div style="display: flex; justify-content: space-between;"><span><span style="display:inline-block;width:10px;height:10px;background:#3b82f6;margin-right:6px;"></span>Juros</span><strong th:text="'R$ ' + ${@fmt.moeda(simulacao.dto().totalJuros())}"></strong></div>
+                            <div style="display: flex; justify-content: space-between;"><span><span style="display:inline-block;width:10px;height:10px;background:#10b981;margin-right:6px;"></span>IOF</span><strong th:text="'R$ ' + ${@fmt.moeda(simulacao.dto().iofEstimado())}"></strong></div>
+                            <div style="display: flex; justify-content: space-between;"><span><span style="display:inline-block;width:10px;height:10px;background:#f59e0b;margin-right:6px;"></span>Seguro</span><strong th:text="'R$ ' + ${@fmt.moeda(simulacao.dto().seguroEstimado())}"></strong></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ABA 3: ANÁLISE DE RISCO -->
+            <div class="tab-pane" id="tab-risco">
+                <div class="risk-badge-card" style="margin-bottom: 1.5rem;">
+                    <div class="risk-circle"
+                         th:classappend="${#strings.startsWith(classificacaoRisco, 'A')} ? ' grade-a' : (${#strings.startsWith(classificacaoRisco, 'B')} ? ' grade-b' : (${#strings.startsWith(classificacaoRisco, 'C')} ? ' grade-c' : ' grade-d'))"
+                         th:text="${#strings.substring(classificacaoRisco, 0, 1)}">A</div>
+                    <div style="flex: 1;">
+                        <div style="font-size: 0.8rem; text-transform: uppercase; color: #94a3b8; font-weight: 700;">Classificação do Motor de Decisão</div>
+                        <div style="font-size: 1.5rem; font-weight: 800; color: #ffffff;" th:text="${classificacaoRisco + ' (Pontuação: ' + pontuacaoFinal + ' pts)'}"></div>
+                        <p style="color: #cbd5e1; font-size: 0.88rem; margin-top: 0.25rem;">
+                            Recomendação sugerida pelo motor: <strong th:text="${recomendacao}"></strong> · Perda Esperada (EL): <strong th:text="'R$ ' + ${@fmt.moeda(analise.perdaEsperadaEstimada)}"></strong>.
+                        </p>
+                    </div>
+                </div>
+
+                <div th:if="${!#lists.isEmpty(alertasEnquadramento)}" class="alert alert-warning" style="margin-bottom: 1.5rem; flex-direction: column; align-items: flex-start; gap: 0.4rem;">
+                    <strong><i class="fa-solid fa-triangle-exclamation"></i> Alertas de Enquadramento nos Parâmetros da Linha:</strong>
+                    <ul style="margin-left: 1.25rem; font-size: 0.84rem;">
+                        <li th:each="al : ${alertasEnquadramento}" th:text="${al}"></li>
+                    </ul>
+                </div>
+
+                <div class="kpi-grid" style="margin-bottom: 1.5rem;">
+                    <div class="kpi-card"><div class="kpi-icon blue"><i class="fa-solid fa-gauge-high"></i></div><div><div class="kpi-value" th:text="${proposta.cliente.score}"></div><div class="kpi-label" th:text="'Score (Rating ' + ${proposta.cliente.rating} + ')'"></div></div></div>
+                    <div class="kpi-card"><div class="kpi-icon yellow"><i class="fa-solid fa-percent"></i></div><div><div class="kpi-value" th:text="${@fmt.num(analise.endividamentoProjetado, 1) + '%'}"></div><div class="kpi-label">Índice de Endividamento</div></div></div>
+                    <div class="kpi-card"><div class="kpi-icon green"><i class="fa-solid fa-sack-dollar"></i></div><div><div class="kpi-value" th:text="${@fmt.num(analise.solvencia, 2) + 'x'}"></div><div class="kpi-label">Solvência Patrimonial</div></div></div>
+                    <div class="kpi-card"><div class="kpi-icon blue"><i class="fa-solid fa-building-columns"></i></div><div><div class="kpi-value" th:text="${proposta.cliente.tempoAtividadeMeses + ' m'}"></div><div class="kpi-label">Tempo de Atividade</div></div></div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                    <div class="card">
+                        <div class="card-title"><span><i class="fa-solid fa-list-check" style="color: var(--primary); margin-right: 8px;"></i> Fatores Avaliados (Pesos Parametrizados)</span></div>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead><tr><th>Fator</th><th>Resultado</th><th>Peso</th><th>Situação</th></tr></thead>
+                                <tbody>
+                                    <tr th:each="f : ${fatoresAvaliados}">
+                                        <td><strong th:text="${f.fator()}"></strong></td>
+                                        <td th:text="${f.resultado()}"></td>
+                                        <td th:text="${@fmt.num(f.peso(), 1) + '%'}"></td>
+                                        <td>
+                                            <span th:if="${f.situacao() == 'Inativo'}" class="badge badge-cancelada">Inativo</span>
+                                            <span th:if="${f.situacao() == 'Excelente' or f.situacao() == 'Adequado' or f.situacao() == 'Adequada' or f.situacao() == 'Baixo'}" class="badge badge-aprovado" th:text="${f.situacao()}"></span>
+                                            <span th:if="${f.situacao() == 'Moderado' or f.situacao() == 'Atenção' or f.situacao() == 'Parcial' or f.situacao() == 'Inicial'}" class="badge badge-ressalva" th:text="${f.situacao()}"></span>
+                                            <span th:if="${f.situacao() == 'Crítica' or f.situacao() == 'Crítico' or f.situacao() == 'Elevado' or f.situacao() == 'Insuficiente'}" class="badge badge-reprovado" th:text="${f.situacao()}"></span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title"><span><i class="fa-solid fa-clipboard-check" style="color: var(--primary); margin-right: 8px;"></i> Análise Qualitativa e Conclusão</span></div>
+                        <div style="font-size: 0.86rem; display: flex; flex-direction: column; gap: 0.85rem;">
+                            <p th:text="'Atua no setor há ' + ${proposta.cliente.tempoAtividadeMeses} + ' meses, com movimentação bancária avaliada conforme política da linha.'"></p>
+                            <div style="padding: 1rem; background: var(--bg-subtle); border-radius: var(--radius-md); border-left: 4px solid var(--primary);">
+                                <strong style="color: var(--primary);"><i class="fa-solid fa-lightbulb"></i> Conclusão da Análise de Risco:</strong>
+                                <p style="margin-top: 0.4rem;" th:text="${analise.parecerTecnico}"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ABA 4: PARECER E VOTAÇÃO -->
+            <div class="tab-pane" id="tab-votacao">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                    <div class="card">
+                        <div class="card-title"><span><i class="fa-solid fa-pen-to-square" style="color: var(--primary); margin-right: 8px;"></i> Pareceres da Proposta</span></div>
+                        <div style="font-size: 0.86rem; display: flex; flex-direction: column; gap: 1.25rem;">
+                            <div>
+                                <label class="form-label">Parecer do Proponente</label>
+                                <div style="padding: 0.85rem; background: var(--primary-light); border: 1px solid var(--primary-border); border-radius: var(--radius-md); white-space: pre-line;"
+                                     th:text="${(proposta.parecerProponente != null && !proposta.parecerProponente.isEmpty()) ? proposta.parecerProponente : 'Nenhum parecer informado no cadastro da proposta.'}"></div>
+                            </div>
+                            <div>
+                                <label class="form-label">Parecer Técnico do Motor</label>
+                                <div style="padding: 0.85rem; background: var(--bg-subtle); border-radius: var(--radius-md);" th:text="${analise.parecerTecnico}"></div>
+                            </div>
+                            <div class="form-grid-2">
+                                <div>
+                                    <label class="form-label" style="color: var(--success-text);"><i class="fa-solid fa-thumbs-up"></i> Pontos Fortes</label>
+                                    <div style="padding: 0.75rem; background: var(--success-bg); border: 1px solid var(--success-border); border-radius: var(--radius-md); font-size: 0.82rem; white-space: pre-line;"
+                                         th:text="${analise.pontosFortes != null && !analise.pontosFortes.isEmpty() ? analise.pontosFortes : 'Sem destaques específicos.'}"></div>
+                                </div>
+                                <div>
+                                    <label class="form-label" style="color: var(--warning-text);"><i class="fa-solid fa-triangle-exclamation"></i> Pontos de Atenção</label>
+                                    <div style="padding: 0.75rem; background: var(--warning-bg); border: 1px solid var(--warning-border); border-radius: var(--radius-md); font-size: 0.82rem; white-space: pre-line;"
+                                         th:text="${analise.pontosAtencao != null && !analise.pontosAtencao.isEmpty() ? analise.pontosAtencao : 'Nenhum ponto de atenção crítico.'}"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="form-label">Condições Recomendadas</label>
+                                <div style="padding: 0.75rem; background: var(--bg-subtle); border-radius: var(--radius-md); font-size: 0.82rem; white-space: pre-line;"
+                                     th:text="${analise.condicoesRecomendadas}"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+                        <div class="card" style="border: 2px solid var(--primary-border);">
+                            <div class="card-title" style="flex-wrap: wrap; gap: 0.5rem;">
+                                <span><i class="fa-solid fa-gavel" style="color: var(--primary); margin-right: 8px;"></i> Votação da Proposta (Melhor de 3)</span>
+                                <span th:if="${proximoNivel != null}" class="badge" style="background: #1e40af; color: #fff;" th:text="'Nível ' + ${proximoNivel} + ' de ' + ${proposta.nivelVotacaoExigido}"></span>
+                                <span th:if="${proximoNivel == null}" class="badge badge-aprovado">Alçadas Concluídas</span>
+                            </div>
+
+                            <!-- Placar Melhor de 3 -->
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 0.5rem; margin-bottom: 1rem;">
+                                <div th:each="niv : ${estadoVotacao.niveis()}"
+                                     style="padding: 0.55rem 0.7rem; border-radius: var(--radius-sm); font-size: 0.76rem;"
+                                     th:styleappend="${niv.status() == 'EM_ANDAMENTO' ? 'border:1px solid var(--primary);background:var(--primary-light);' : 'border:1px solid var(--border-color);background:var(--bg-app);'}">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px;">
+                                        <strong th:text="'Nível ' + ${niv.nivel()}"></strong>
+                                        <span th:if="${niv.status() == 'APROVADO'}" class="badge badge-aprovado" style="font-size: 0.62rem; padding: 0.15rem 0.45rem;">Aprovado</span>
+                                        <span th:if="${niv.status() == 'APROVADO_COM_RESSALVA'}" class="badge badge-ressalva" style="font-size: 0.62rem; padding: 0.15rem 0.45rem;">Ressalva</span>
+                                        <span th:if="${niv.status() == 'REPROVADO'}" class="badge badge-reprovado" style="font-size: 0.62rem; padding: 0.15rem 0.45rem;">Reprovado</span>
+                                        <span th:if="${niv.status() == 'EM_ANDAMENTO'}" class="badge badge-em-analise" style="font-size: 0.62rem; padding: 0.15rem 0.45rem;">Em votação</span>
+                                        <span th:if="${niv.status() == 'AGUARDANDO' or niv.status() == 'CANCELADO'}" class="badge badge-cancelada" style="font-size: 0.62rem; padding: 0.15rem 0.45rem;">Aguardando</span>
+                                    </div>
+                                    <div style="color: var(--text-muted);">
+                                        <span style="color: var(--success-text); font-weight: 600;" th:text="${niv.favoraveis() + '/2 fav.'}"></span> ·
+                                        <span style="color: var(--danger-text); font-weight: 600;" th:text="${niv.reprovados() + '/2 cont.'}"></span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div th:if="${!#lists.isEmpty(documentosObrigatoriosPendentes)}" class="alert alert-warning">
+                                <i class="fa-solid fa-file-circle-exclamation"></i>
+                                <span><strong>Documentos obrigatórios pendentes:</strong> <span th:text="${#strings.listJoin(documentosObrigatoriosPendentes, ', ')}"></span></span>
+                            </div>
+
+                            <div th:if="${analiseConcluida}" class="alert alert-info">
+                                <i class="fa-solid fa-circle-check"></i>
+                                <span>Votação concluída! Deliberação final: <strong th:text="${proposta.status.descricao}"></strong>.</span>
+                            </div>
+                            <div th:if="${!analiseConcluida && usuarioJaVotouNivelAtual}" class="alert alert-info">
+                                <i class="fa-solid fa-user-check"></i>
+                                <span>Você já registrou seu voto no <strong th:text="'Nível ' + ${proximoNivel}"></strong>. Aguardando outro votante autorizado.</span>
+                            </div>
+                            <div th:if="${!analiseConcluida && !usuarioJaVotouNivelAtual && !podeVotarNivelAtual}" class="alert alert-warning">
+                                <i class="fa-solid fa-lock"></i>
+                                <span>Você possui alçada até o <strong th:text="'Nível ' + ${nivelAutorizado}"></strong>. A etapa atual exige <strong th:text="'Nível ' + ${proximoNivel}"></strong>.</span>
+                            </div>
+
+                            <form th:if="${podeVotarNivelAtual}" method="post" th:action="@{/analises/{id}/votar(id=${proposta.id})}">
+                                <input type="hidden" name="voto" id="id_voto_input" value="">
+                                <input type="hidden" name="nivel_votacao" th:value="${proximoNivel}">
+
+                                <label class="form-label required" th:text="'Selecione sua Decisão (Nível ' + ${proximoNivel} + ')'"></label>
+                                <div class="vote-options-grid">
+                                    <div class="vote-card-btn" data-vote="APROVADO">
+                                        <i class="fa-solid fa-circle-check" style="font-size: 1.5rem; color: var(--success); margin-bottom: 6px;"></i>
+                                        <div style="font-weight: 700; font-size: 0.86rem;">Aprovar</div>
+                                        <div style="font-size: 0.72rem; color: var(--text-muted);">Aprovação integral</div>
+                                    </div>
+                                    <div class="vote-card-btn" data-vote="APROVADO_COM_RESSALVA">
+                                        <i class="fa-solid fa-triangle-exclamation" style="font-size: 1.5rem; color: var(--warning); margin-bottom: 6px;"></i>
+                                        <div style="font-weight: 700; font-size: 0.86rem;">Com Ressalva</div>
+                                        <div style="font-size: 0.72rem; color: var(--text-muted);">Exigir mitigadores</div>
+                                    </div>
+                                    <div class="vote-card-btn" data-vote="REPROVADO">
+                                        <i class="fa-solid fa-circle-xmark" style="font-size: 1.5rem; color: var(--danger); margin-bottom: 6px;"></i>
+                                        <div style="font-weight: 700; font-size: 0.86rem;">Reprovar</div>
+                                        <div style="font-size: 0.72rem; color: var(--text-muted);">Recusar concessão</div>
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="form-label required" for="id_parecer_voto">Justificativa da Votação</label>
+                                    <textarea name="parecer" id="id_parecer_voto" class="form-control" rows="4" required placeholder="Insira os motivos técnicos da sua decisão neste nível de alçada..."></textarea>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary" style="width: 100%;">
+                                    <i class="fa-solid fa-check"></i> <span th:text="'Salvar Parecer e Voto (Nível ' + ${proximoNivel} + ')'"></span>
+                                </button>
+                            </form>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-title"><span><i class="fa-solid fa-timeline" style="color: var(--primary); margin-right: 8px;"></i> Histórico de Votações</span></div>
+                            <div class="table-responsive">
+                                <table class="data-table">
+                                    <thead><tr><th>Nível</th><th>Usuário</th><th>Voto</th><th>Data/Hora</th><th>Justificativa</th></tr></thead>
+                                    <tbody>
+                                        <tr th:each="v : ${votosRegistrados}">
+                                            <td><span class="badge" style="background: #e2e8f0; color: #334155;" th:text="'Nível ' + ${v.nivelVotacao}"></span></td>
+                                            <td><strong th:text="${v.usuario.fullName}"></strong></td>
+                                            <td>
+                                                <span th:if="${v.voto == 'APROVADO'}" class="badge badge-aprovado">Aprovado</span>
+                                                <span th:if="${v.voto == 'REPROVADO'}" class="badge badge-reprovado">Reprovado</span>
+                                                <span th:if="${v.voto == 'APROVADO_COM_RESSALVA'}" class="badge badge-ressalva">Com ressalva</span>
+                                            </td>
+                                            <td th:text="${@fmt.dataHora(v.dataVoto)}"></td>
+                                            <td style="font-size: 0.78rem;" th:text="${v.parecer}"></td>
+                                        </tr>
+                                        <tr th:if="${#lists.isEmpty(votosRegistrados)}">
+                                            <td colspan="5" style="text-align: center; padding: 1.5rem; color: var(--text-muted);">Nenhum voto registrado ainda.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ABA 5: DOCUMENTOS -->
+            <div class="tab-pane" id="tab-documentos">
+                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                    <div class="card">
+                        <div class="card-title"><span><i class="fa-solid fa-cloud-arrow-up" style="color: var(--primary); margin-right: 8px;"></i> Upload de Documentos</span></div>
+                        <form method="post" enctype="multipart/form-data" th:action="@{/analises/{id}/documento(id=${proposta.id})}">
+                            <div class="form-grid-2">
+                                <div class="form-group">
+                                    <label class="form-label" for="id_tipo_doc_select">Tipo de Documento</label>
+                                    <select name="tipo_documento" id="id_tipo_doc_select" class="form-control" required>
+                                        <option th:each="td : ${tiposDocumentoUpload}" th:value="${td['nome']}"
+                                                th:text="${td['nome'] + (td['exigencia'] == 'OBRIGATORIO' ? ' (Obrigatório na linha)' : (td['exigencia'] == 'OPCIONAL' ? ' (Opcional na linha)' : ''))}"></option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="id_doc_file">Arquivo (PDF, JPG, PNG)</label>
+                                    <input type="file" name="arquivo" id="id_doc_file" class="form-control" required>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="id_doc_obs">Observação do Documento</label>
+                                <input type="text" name="observacao" id="id_doc_obs" class="form-control" placeholder="Ex: Cópia autenticada recente">
+                            </div>
+                            <div style="display: flex; justify-content: flex-end;">
+                                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-upload"></i> Anexar Documento</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title"><span><i class="fa-solid fa-list-check" style="color: var(--primary); margin-right: 8px;"></i> Checklist de Documentos</span></div>
+                        <div style="display: flex; flex-direction: column; gap: 0.65rem; font-size: 0.85rem;">
+                            <div th:each="d : ${documentos}" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.4rem;">
+                                <span>
+                                    <span th:text="${d.tipoDocumento}"></span>
+                                    <small th:if="${d.obrigatorio}" style="color: var(--danger); font-weight: 600;">(Obrigatório)</small>
+                                    <small th:unless="${d.obrigatorio}" style="color: var(--text-muted);">(Opcional)</small>
+                                </span>
+                                <span th:if="${d.status == 'EMITIDO'}" class="badge badge-aprovado" style="font-size: 0.68rem;">Emitido</span>
+                                <span th:unless="${d.status == 'EMITIDO'}" class="badge badge-ressalva" style="font-size: 0.68rem;">Pendente</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title"><span><i class="fa-solid fa-paperclip" style="color: var(--primary); margin-right: 8px;"></i> Documentos Anexados</span></div>
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead><tr><th>Nome do Documento</th><th>Exigência</th><th>Status</th><th>Data de Envio</th><th>Observações</th><th style="text-align: right;">Ações</th></tr></thead>
+                            <tbody>
+                                <tr th:each="d : ${documentos}">
+                                    <td><strong th:text="${d.tipoDocumento}"></strong></td>
+                                    <td>
+                                        <span th:if="${d.obrigatorio}" class="badge badge-em-analise">Obrigatório</span>
+                                        <span th:unless="${d.obrigatorio}" class="badge badge-cancelada">Opcional</span>
+                                    </td>
+                                    <td>
+                                        <span th:if="${d.status == 'EMITIDO'}" class="badge badge-aprovado">Emitido</span>
+                                        <span th:unless="${d.status == 'EMITIDO'}" class="badge badge-ressalva">Pendente</span>
+                                    </td>
+                                    <td th:text="${@fmt.dataHora(d.dataEnvio)}"></td>
+                                    <td th:text="${d.observacao != null && !d.observacao.isEmpty() ? d.observacao : 'Conferido pelo setor de cadastro'}"></td>
+                                    <td style="text-align: right;">
+                                        <a th:if="${d.possuiArquivo}" th:href="@{/documentos/{docId}/download(docId=${d.id})}" target="_blank" class="btn btn-sm btn-secondary">
+                                            <i class="fa-solid fa-download"></i> Baixar
+                                        </a>
+                                        <span th:unless="${d.possuiArquivo}" style="font-size: 0.75rem; color: var(--text-muted);">Arquivo digitalizado</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script src="/js/app.js"></script>
+<script th:inline="javascript">
+    const custoData = [
+        /*[[${simulacao.composicaoCustos()['juros']}]]*/ 0,
+        /*[[${simulacao.composicaoCustos()['iof']}]]*/ 0,
+        /*[[${simulacao.composicaoCustos()['seguro']}]]*/ 0
+    ];
+    const ctxCusto = document.getElementById('custoChart');
+    if (ctxCusto) {
+        new Chart(ctxCusto.getContext('2d'), {
+            type: 'doughnut',
+            data: {
+                labels: ['Juros', 'IOF', 'Seguro'],
+                datasets: [{ data: custoData, backgroundColor: ['#3b82f6', '#10b981', '#f59e0b'], borderWidth: 2, borderColor: '#ffffff' }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { display: false } } }
+        });
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+        if (window.location.hash) {
+            const hash = window.location.hash.substring(1);
+            const btn = document.querySelector(`.tab-btn[data-target="tab-${hash}"]`);
+            if (btn) btn.click();
+        }
+    });
+</script>
+</body>
+</html>

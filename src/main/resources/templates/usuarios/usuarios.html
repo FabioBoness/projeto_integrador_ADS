@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pt-br" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão de Usuários - Sistema de Análise e Risco de Crédito</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+<div class="app-layout">
+    <aside th:replace="~{fragments/layout :: sidebar}"></aside>
+    <main class="app-main">
+        <header th:replace="~{fragments/layout :: header('Configurações / Usuários')}"></header>
+
+        <div class="page-container">
+            <div th:replace="~{fragments/layout :: messages}"></div>
+
+            <div class="module-tabs">
+                <a th:if="${currentUser.possuiPermissao('pode_gerenciar_instituicao')}" href="/instituicao" class="tab-item">
+                    <i class="fa-solid fa-building-columns"></i> Agências
+                </a>
+                <a href="/usuarios" class="tab-item active"><i class="fa-solid fa-users"></i> Usuários</a>
+            </div>
+
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title">Gestão de Usuários</h1>
+                    <p class="page-subtitle">Submódulo de Configurações para cadastrar, gerenciar perfis, permissões e o acesso dos usuários ao sistema.</p>
+                </div>
+            </div>
+
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-icon blue"><i class="fa-solid fa-users"></i></div>
+                    <div>
+                        <div class="kpi-value" th:text="${totalUsuarios}">0</div>
+                        <div class="kpi-label">Total de Usuários</div>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon green"><i class="fa-solid fa-user-check"></i></div>
+                    <div>
+                        <div class="kpi-value" th:text="${totalAtivos}">0</div>
+                        <div class="kpi-label">Usuários Ativos</div>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon red"><i class="fa-solid fa-user-slash"></i></div>
+                    <div>
+                        <div class="kpi-value" th:text="${totalInativos}">0</div>
+                        <div class="kpi-label">Usuários Inativos</div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 3fr 2fr; gap: 1.5rem;">
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fa-solid fa-address-book" style="color: var(--primary); margin-right: 8px;"></i> Usuários do Sistema</span>
+                        <button type="button" onclick="limparFormUsuario()" class="btn btn-sm btn-primary">
+                            <i class="fa-solid fa-user-plus"></i> Novo Usuário
+                        </button>
+                    </div>
+
+                    <form method="get" action="/usuarios" style="margin-bottom: 1.25rem; background: var(--bg-subtle); padding: 0.85rem; border-radius: 8px; border: 1px solid var(--border-color);">
+                        <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem;">
+                            <input type="text" name="q" class="form-control" placeholder="Buscar por nome, usuário ou e-mail..." th:value="${q}">
+                        </div>
+                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.65rem; margin-bottom: 0.85rem;">
+                            <div>
+                                <label class="form-label" style="font-size: 0.76rem; margin-bottom: 3px;">Perfil / Cargo</label>
+                                <select name="cargo" class="form-control" style="font-size: 0.82rem; padding: 0.35rem 0.6rem;">
+                                    <option value="">Todos os Cargos</option>
+                                    <option th:each="c : ${cargosDisponiveis}" th:value="${c}" th:text="${c}" th:selected="${cargoFilter == c}"></option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="form-label" style="font-size: 0.76rem; margin-bottom: 3px;">Setor</label>
+                                <select name="setor" class="form-control" style="font-size: 0.82rem; padding: 0.35rem 0.6rem;">
+                                    <option value="">Todos os Setores</option>
+                                    <option th:each="s : ${setoresDisponiveis}" th:value="${s}" th:text="${s}" th:selected="${setorFilter == s}"></option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="form-label" style="font-size: 0.76rem; margin-bottom: 3px;">Alçada</label>
+                                <select name="alcada" class="form-control" style="font-size: 0.82rem; padding: 0.35rem 0.6rem;">
+                                    <option value="">Todas as Alçadas</option>
+                                    <option value="1" th:selected="${alcadaFilter == '1'}">Nível 1 - Gestor de conta</option>
+                                    <option value="2" th:selected="${alcadaFilter == '2'}">Nível 2 - Gerência de agência</option>
+                                    <option value="3" th:selected="${alcadaFilter == '3'}">Nível 3 - Análise técnica</option>
+                                    <option value="4" th:selected="${alcadaFilter == '4'}">Nível 4 - Diretoria</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="form-label" style="font-size: 0.76rem; margin-bottom: 3px;">Status</label>
+                                <select name="status" class="form-control" style="font-size: 0.82rem; padding: 0.35rem 0.6rem;">
+                                    <option value="">Todos</option>
+                                    <option value="ativo" th:selected="${statusFilter == 'ativo'}">Ativo</option>
+                                    <option value="inativo" th:selected="${statusFilter == 'inativo'}">Inativo</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
+                            <a href="/usuarios" class="btn btn-sm btn-secondary"><i class="fa-solid fa-xmark"></i> Limpar Filtros</a>
+                            <button type="submit" class="btn btn-sm btn-primary"><i class="fa-solid fa-filter"></i> Aplicar Filtros</button>
+                        </div>
+                    </form>
+
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Nome</th>
+                                    <th>Perfil / Cargo</th>
+                                    <th>Setor</th>
+                                    <th>Alçada</th>
+                                    <th>Status</th>
+                                    <th style="text-align: right;">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="u : ${usuarios}" th:style="${usuarioSelecionado != null && usuarioSelecionado.id == u.id ? 'background-color:#eff6ff;' : ''}">
+                                    <td>
+                                        <strong th:text="${u.fullName}"></strong>
+                                        <div style="font-size: 0.72rem; color: var(--text-muted);" th:text="'@' + ${u.username}"></div>
+                                    </td>
+                                    <td th:text="${u.cargo}"></td>
+                                    <td th:text="${u.setor}"></td>
+                                    <td><span class="badge" style="background: #e2e8f0; color: #334155;" th:text="'Nível ' + ${u.nivelVotacaoAutorizado}"></span></td>
+                                    <td>
+                                        <span th:if="${u.active}" class="badge badge-aprovado">Ativo</span>
+                                        <span th:unless="${u.active}" class="badge badge-reprovado">Inativo</span>
+                                    </td>
+                                    <td style="text-align: right;">
+                                        <a th:href="@{/usuarios(user_id=${u.id}, q=${q}, cargo=${cargoFilter}, setor=${setorFilter}, alcada=${alcadaFilter}, status=${statusFilter})}" class="btn btn-sm btn-outline-primary">
+                                            <i class="fa-solid fa-pen-to-square"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card" style="border: 2px solid var(--primary-border);">
+                    <div class="card-title">
+                        <span><i class="fa-solid fa-id-card" style="color: var(--primary); margin-right: 8px;"></i> Detalhes do Usuário</span>
+                        <a th:if="${usuarioSelecionado != null}"
+                           th:href="@{/usuarios/{id}/status(id=${usuarioSelecionado.id})}"
+                           class="btn btn-sm"
+                           th:classappend="${usuarioSelecionado.active} ? ' btn-danger' : ' btn-success'">
+                            <span th:if="${usuarioSelecionado.active}"><i class="fa-solid fa-user-xmark"></i> Desativar</span>
+                            <span th:unless="${usuarioSelecionado.active}"><i class="fa-solid fa-user-check"></i> Ativar</span>
+                        </a>
+                    </div>
+
+                    <form method="post" action="/usuarios/salvar" id="form-usuario">
+                        <input type="hidden" name="user_id" id="id_user_id" th:value="${usuarioSelecionado != null ? usuarioSelecionado.id : ''}">
+
+                        <div class="form-grid-2">
+                            <div class="form-group">
+                                <label class="form-label required" for="id_username">Login / Usuário</label>
+                                <input type="text" name="username" id="id_username" class="form-control" th:value="${usuarioSelecionado != null ? usuarioSelecionado.username : ''}" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="id_password">Senha (vazio para manter)</label>
+                                <input type="password" name="password" id="id_password" class="form-control" placeholder="••••••••">
+                            </div>
+                        </div>
+
+                        <div class="form-grid-2">
+                            <div class="form-group">
+                                <label class="form-label required" for="id_first_name">Nome</label>
+                                <input type="text" name="first_name" id="id_first_name" class="form-control" th:value="${usuarioSelecionado != null ? usuarioSelecionado.firstName : ''}" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label required" for="id_last_name">Sobrenome</label>
+                                <input type="text" name="last_name" id="id_last_name" class="form-control" th:value="${usuarioSelecionado != null ? usuarioSelecionado.lastName : ''}" required>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="id_email">E-mail</label>
+                            <input type="email" name="email" id="id_email" class="form-control" th:value="${usuarioSelecionado != null ? usuarioSelecionado.email : ''}">
+                        </div>
+
+                        <div class="form-grid-3">
+                            <div class="form-group">
+                                <label class="form-label" for="id_cargo">Cargo / Perfil</label>
+                                <input type="text" name="cargo" id="id_cargo" class="form-control" th:value="${usuarioSelecionado != null ? usuarioSelecionado.cargo : 'Analista de Crédito'}">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="id_setor">Setor</label>
+                                <input type="text" name="setor" id="id_setor" class="form-control" th:value="${usuarioSelecionado != null ? usuarioSelecionado.setor : 'Crédito'}">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label required" for="id_nivel_votacao">Nível Votação (1-4)</label>
+                                <select name="nivel_votacao" id="id_nivel_votacao" class="form-control">
+                                    <option value="1" th:selected="${usuarioSelecionado != null && usuarioSelecionado.nivelVotacaoAutorizado == 1}">Nível 1 - Gestor de conta</option>
+                                    <option value="2" th:selected="${usuarioSelecionado != null && usuarioSelecionado.nivelVotacaoAutorizado == 2}">Nível 2 - Gerência de agência</option>
+                                    <option value="3" th:selected="${usuarioSelecionado != null && usuarioSelecionado.nivelVotacaoAutorizado == 3}">Nível 3 - Análise técnica</option>
+                                    <option value="4" th:selected="${usuarioSelecionado != null && usuarioSelecionado.nivelVotacaoAutorizado == 4}">Nível 4 - Diretoria</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div style="border-top: 1px solid var(--border-color); padding-top: 1rem; margin-top: 0.5rem;">
+                            <label class="form-label" style="color: var(--primary); font-size: 0.88rem;">Permissões por Módulo do Sistema</label>
+                            <div style="display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.85rem; margin-top: 0.5rem;">
+                                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                                    <input type="checkbox" name="pode_cadastrar_proposta" th:checked="${usuarioSelecionado == null or usuarioSelecionado.podeCadastrarProposta}">
+                                    <span>Cadastro de Proposta</span>
+                                </label>
+                                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                                    <input type="checkbox" name="pode_analisar_proposta" th:checked="${usuarioSelecionado == null or usuarioSelecionado.podeAnalisarProposta}">
+                                    <span>Análise de Proposta e Registro de Votos</span>
+                                </label>
+                                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                                    <input type="checkbox" name="pode_consultar_historico" th:checked="${usuarioSelecionado == null or usuarioSelecionado.podeConsultarHistorico}">
+                                    <span>Histórico de Análises e Propostas</span>
+                                </label>
+                                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                                    <input type="checkbox" name="pode_gerenciar_parametros" th:checked="${usuarioSelecionado != null && usuarioSelecionado.podeGerenciarParametros}">
+                                    <span>Gerenciamento de Parâmetros e Regras de Risco</span>
+                                </label>
+                                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                                    <input type="checkbox" name="pode_gerenciar_instituicao" th:checked="${usuarioSelecionado != null && usuarioSelecionado.podeGerenciarInstituicao}">
+                                    <span>Agências</span>
+                                </label>
+                                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                                    <input type="checkbox" name="pode_gerenciar_usuarios" th:checked="${usuarioSelecionado != null && usuarioSelecionado.podeGerenciarUsuarios}">
+                                    <span>Gestão de Usuários e Permissões</span>
+                                </label>
+                                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:4px;">
+                                    <input type="checkbox" name="is_active" th:checked="${usuarioSelecionado == null or usuarioSelecionado.active}">
+                                    <strong style="color: var(--success-text);">Usuário Ativo no Sistema</strong>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div style="border-top: 1px solid var(--border-color); padding-top: 1rem; margin-top: 1rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                                <label class="form-label" style="color: var(--primary); font-size: 0.88rem; margin-bottom: 0;">Agências com Acesso Autorizado</label>
+                                <div style="display: flex; gap: 0.4rem;">
+                                    <button type="button" class="btn btn-sm btn-secondary" style="padding: 0.2rem 0.55rem; font-size: 0.74rem;" onclick="marcarTodasAgencias(true)">Marcar tudo</button>
+                                    <button type="button" class="btn btn-sm btn-secondary" style="padding: 0.2rem 0.55rem; font-size: 0.74rem;" onclick="marcarTodasAgencias(false)">Desmarcar</button>
+                                </div>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.84rem; max-height: 220px; overflow-y: auto; padding: 0.5rem; background: var(--bg-subtle); border-radius: 6px; border: 1px solid var(--border-color);">
+                                <label th:each="a : ${agencias}" style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:0.25rem 0.4rem;">
+                                    <input type="checkbox" name="agencias" class="agencia-checkbox" th:value="${a.id}"
+                                           th:checked="${usuarioSelecionado != null && usuarioSelecionado.temAgencia(a.id)}">
+                                    <strong style="font-family:monospace;color:var(--primary);" th:text="${a.codigo}"></strong>
+                                    <span th:text="'- ' + ${a.nome}"></span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1.5rem;">
+                            <i class="fa-solid fa-floppy-disk"></i> Salvar Usuário e Permissões
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+    function marcarTodasAgencias(marcar) {
+        document.querySelectorAll('.agencia-checkbox').forEach(cb => cb.checked = marcar);
+    }
+    function limparFormUsuario() {
+        document.getElementById('id_user_id').value = '';
+        document.getElementById('id_username').value = '';
+        document.getElementById('id_first_name').value = '';
+        document.getElementById('id_last_name').value = '';
+        document.getElementById('id_email').value = '';
+        document.getElementById('id_cargo').value = 'Analista de Crédito';
+        document.getElementById('id_setor').value = 'Crédito';
+        document.getElementById('id_nivel_votacao').value = '1';
+        document.getElementById('id_password').value = '';
+        marcarTodasAgencias(false);
+    }
+</script>
+</body>
+</html>

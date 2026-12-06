@@ -40,6 +40,9 @@ public class Cliente {
     @Column(length = 30)
     private String telefone;
 
+    @Column(name = "estado_civil", length = 30)
+    private String estadoCivil;
+
     @Column(name = "renda_mensal", nullable = false, precision = 15, scale = 2)
     private BigDecimal rendaMensal = BigDecimal.ZERO;
 
@@ -49,14 +52,23 @@ public class Cliente {
     @Column(nullable = false)
     private Integer score = 600;
 
+    @Column(length = 10)
+    private String rating = "B";
+
     @Column(name = "endividamento_atual", nullable = false, precision = 15, scale = 2)
     private BigDecimal endividamentoAtual = BigDecimal.ZERO;
 
     @Column(name = "patrimonio_total", nullable = false, precision = 15, scale = 2)
     private BigDecimal patrimonioTotal = BigDecimal.ZERO;
 
+    @Column(name = "atividade_remuneratoria", length = 100)
+    private String atividadeRemuneratoria;
+
     @Column(name = "tempo_atividade_meses", nullable = false)
     private Integer tempoAtividadeMeses = 24;
+
+    @Column(name = "movimentacao_media_mensal", precision = 15, scale = 2)
+    private BigDecimal movimentacaoMediaMensal = BigDecimal.ZERO;
 
     @Column(name = "inadimplencia_interna", nullable = false)
     private Boolean inadimplenciaInterna = false;
@@ -78,138 +90,87 @@ public class Cliente {
         LocalDateTime agora = LocalDateTime.now();
         this.dataCadastro = agora;
         this.dataAtualizacao = agora;
+        if (this.rating == null || this.rating.isBlank()) {
+            this.rating = calcularRatingPorScore(this.score);
+        }
+        if (this.movimentacaoMediaMensal == null) {
+            this.movimentacaoMediaMensal = this.rendaMensal != null ? this.rendaMensal : BigDecimal.ZERO;
+        }
     }
 
     @PreUpdate
     protected void onUpdate() {
         this.dataAtualizacao = LocalDateTime.now();
+        if (this.rating == null || this.rating.isBlank()) {
+            this.rating = calcularRatingPorScore(this.score);
+        }
     }
 
-    public Long getId() {
-        return id;
+    private String calcularRatingPorScore(Integer sc) {
+        int s = sc != null ? sc : 600;
+        if (s >= 780) return "A";
+        if (s >= 650) return "B";
+        if (s >= 500) return "C";
+        return "D";
     }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
 
-    public String getNome() {
-        return nome;
-    }
+    public String getNome() { return nome; }
+    public void setNome(String nome) { this.nome = nome; }
 
-    public void setNome(String nome) {
-        this.nome = nome;
-    }
+    public String getCpfCnpj() { return cpfCnpj; }
+    public void setCpfCnpj(String cpfCnpj) { this.cpfCnpj = cpfCnpj; }
 
-    public String getCpfCnpj() {
-        return cpfCnpj;
-    }
+    public TipoPessoa getTipoPessoa() { return tipoPessoa; }
+    public void setTipoPessoa(TipoPessoa tipoPessoa) { this.tipoPessoa = tipoPessoa; }
 
-    public void setCpfCnpj(String cpfCnpj) {
-        this.cpfCnpj = cpfCnpj;
-    }
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
 
-    public TipoPessoa getTipoPessoa() {
-        return tipoPessoa;
-    }
+    public String getTelefone() { return telefone; }
+    public void setTelefone(String telefone) { this.telefone = telefone; }
 
-    public void setTipoPessoa(TipoPessoa tipoPessoa) {
-        this.tipoPessoa = tipoPessoa;
-    }
+    public String getEstadoCivil() { return estadoCivil; }
+    public void setEstadoCivil(String estadoCivil) { this.estadoCivil = estadoCivil; }
 
-    public String getEmail() {
-        return email;
-    }
+    public BigDecimal getRendaMensal() { return rendaMensal; }
+    public void setRendaMensal(BigDecimal rendaMensal) { this.rendaMensal = rendaMensal; }
 
-    public void setEmail(String email) {
-        this.email = email;
-    }
+    public BigDecimal getDespesaMensal() { return despesaMensal; }
+    public void setDespesaMensal(BigDecimal despesaMensal) { this.despesaMensal = despesaMensal; }
 
-    public String getTelefone() {
-        return telefone;
-    }
+    public Integer getScore() { return score; }
+    public void setScore(Integer score) { this.score = score; }
 
-    public void setTelefone(String telefone) {
-        this.telefone = telefone;
-    }
+    public String getRating() { return rating != null ? rating : calcularRatingPorScore(score); }
+    public void setRating(String rating) { this.rating = rating; }
 
-    public BigDecimal getRendaMensal() {
-        return rendaMensal;
-    }
+    public BigDecimal getEndividamentoAtual() { return endividamentoAtual; }
+    public void setEndividamentoAtual(BigDecimal endividamentoAtual) { this.endividamentoAtual = endividamentoAtual; }
 
-    public void setRendaMensal(BigDecimal rendaMensal) {
-        this.rendaMensal = rendaMensal;
-    }
+    public BigDecimal getPatrimonioTotal() { return patrimonioTotal; }
+    public void setPatrimonioTotal(BigDecimal patrimonioTotal) { this.patrimonioTotal = patrimonioTotal; }
 
-    public BigDecimal getDespesaMensal() {
-        return despesaMensal;
-    }
+    public String getAtividadeRemuneratoria() { return atividadeRemuneratoria; }
+    public void setAtividadeRemuneratoria(String atividadeRemuneratoria) { this.atividadeRemuneratoria = atividadeRemuneratoria; }
 
-    public void setDespesaMensal(BigDecimal despesaMensal) {
-        this.despesaMensal = despesaMensal;
-    }
+    public Integer getTempoAtividadeMeses() { return tempoAtividadeMeses; }
+    public void setTempoAtividadeMeses(Integer tempoAtividadeMeses) { this.tempoAtividadeMeses = tempoAtividadeMeses; }
 
-    public Integer getScore() {
-        return score;
-    }
+    public BigDecimal getMovimentacaoMediaMensal() { return movimentacaoMediaMensal != null ? movimentacaoMediaMensal : BigDecimal.ZERO; }
+    public void setMovimentacaoMediaMensal(BigDecimal movimentacaoMediaMensal) { this.movimentacaoMediaMensal = movimentacaoMediaMensal; }
 
-    public void setScore(Integer score) {
-        this.score = score;
-    }
+    public Boolean getInadimplenciaInterna() { return inadimplenciaInterna; }
+    public void setInadimplenciaInterna(Boolean inadimplenciaInterna) { this.inadimplenciaInterna = inadimplenciaInterna; }
 
-    public BigDecimal getEndividamentoAtual() {
-        return endividamentoAtual;
-    }
+    public Boolean getInadimplenciaMercado() { return inadimplenciaMercado; }
+    public void setInadimplenciaMercado(Boolean inadimplenciaMercado) { this.inadimplenciaMercado = inadimplenciaMercado; }
 
-    public void setEndividamentoAtual(BigDecimal endividamentoAtual) {
-        this.endividamentoAtual = endividamentoAtual;
-    }
+    public LocalDateTime getDataCadastro() { return dataCadastro; }
+    public void setDataCadastro(LocalDateTime dataCadastro) { this.dataCadastro = dataCadastro; }
 
-    public BigDecimal getPatrimonioTotal() {
-        return patrimonioTotal;
-    }
-
-    public void setPatrimonioTotal(BigDecimal patrimonioTotal) {
-        this.patrimonioTotal = patrimonioTotal;
-    }
-
-    public Integer getTempoAtividadeMeses() {
-        return tempoAtividadeMeses;
-    }
-
-    public void setTempoAtividadeMeses(Integer tempoAtividadeMeses) {
-        this.tempoAtividadeMeses = tempoAtividadeMeses;
-    }
-
-    public Boolean getInadimplenciaInterna() {
-        return inadimplenciaInterna;
-    }
-
-    public void setInadimplenciaInterna(Boolean inadimplenciaInterna) {
-        this.inadimplenciaInterna = inadimplenciaInterna;
-    }
-
-    public Boolean getInadimplenciaMercado() {
-        return inadimplenciaMercado;
-    }
-
-    public void setInadimplenciaMercado(Boolean inadimplenciaMercado) {
-        this.inadimplenciaMercado = inadimplenciaMercado;
-    }
-
-    public LocalDateTime getDataCadastro() {
-        return dataCadastro;
-    }
-
-    public void setDataCadastro(LocalDateTime dataCadastro) {
-        this.dataCadastro = dataCadastro;
-    }
-
-    public LocalDateTime getDataAtualizacao() {
-        return dataAtualizacao;
-    }
-
-    public void setDataAtualizacao(LocalDateTime dataAtualizacao) {
-        this.dataAtualizacao = dataAtualizacao;
-    }
+    public LocalDateTime getDataAtualizacao() { return dataAtualizacao; }
+    public void setDataAtualizacao(LocalDateTime dataAtualizacao) { this.dataAtualizacao = dataAtualizacao; }
 }

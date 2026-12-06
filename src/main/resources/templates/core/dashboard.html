@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="pt-br" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Sistema de Análise e Risco de Crédito</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="app-layout">
+    <aside th:replace="~{fragments/layout :: sidebar}"></aside>
+
+    <main class="app-main">
+        <header th:replace="~{fragments/layout :: header('Dashboard')}"></header>
+
+        <div class="page-container">
+            <div th:replace="~{fragments/layout :: messages}"></div>
+
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title" th:text="'Olá, ' + (${currentUser.firstName != null && !currentUser.firstName.isEmpty() ? currentUser.firstName : currentUser.username}) + '!'">Olá!</h1>
+                    <p class="page-subtitle" th:if="${visaoGeral}">Visão geral do Sistema de Análise e Risco de Crédito.</p>
+                    <p class="page-subtitle" th:unless="${visaoGeral}">Exibindo propostas pendentes do seu voto e propostas em que você participou da votação.</p>
+                </div>
+                <div th:if="${currentUser.possuiPermissao('pode_cadastrar_proposta')}">
+                    <a href="/propostas/novo" class="btn btn-primary">
+                        <i class="fa-solid fa-plus"></i> Nova Proposta
+                    </a>
+                </div>
+            </div>
+
+            <!-- Grid de Métricas Principais (KPIs) -->
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-icon blue"><i class="fa-solid fa-file-lines"></i></div>
+                    <div>
+                        <div class="kpi-value" th:text="${totalAnalise}">0</div>
+                        <div class="kpi-label">Propostas em análise</div>
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-icon green"><i class="fa-solid fa-circle-check"></i></div>
+                    <div>
+                        <div class="kpi-value" th:text="${totalAprovadas}">0</div>
+                        <div class="kpi-label">Propostas aprovadas</div>
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-icon red"><i class="fa-solid fa-circle-xmark"></i></div>
+                    <div>
+                        <div class="kpi-value" th:text="${totalReprovadas}">0</div>
+                        <div class="kpi-label">Propostas reprovadas</div>
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-icon yellow"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                    <div>
+                        <div class="kpi-value" th:text="${totalRessalva}">0</div>
+                        <div class="kpi-label">Aprovadas com ressalva</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gráficos do Dashboard -->
+            <div class="charts-grid">
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fa-solid fa-chart-pie" style="color: var(--primary); margin-right: 8px;"></i> Propostas por Status</span>
+                    </div>
+                    <div style="display: flex; align-items: center; justify-content: space-around; flex-wrap: wrap; gap: 1.5rem; padding: 1rem 0;">
+                        <div style="position: relative; width: 220px; height: 220px;">
+                            <canvas id="statusChart"></canvas>
+                            <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;">
+                                <span style="font-size: 1.8rem; font-weight: 800; color: var(--text-main); line-height: 1;" th:text="${totalGeral}">0</span>
+                                <br><span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">Propostas</span>
+                            </div>
+                        </div>
+
+                        <div style="min-width: 200px;">
+                            <div style="display: flex; flex-direction: column; gap: 0.75rem; font-size: 0.86rem;">
+                                <div style="display: flex; align-items: center; justify-content: space-between;">
+                                    <span style="display: flex; align-items: center; gap: 6px;">
+                                        <span style="width: 12px; height: 12px; border-radius: 3px; background-color: #3b82f6;"></span> Em análise
+                                    </span>
+                                    <strong th:text="${totalAnalise} + ' (' + ${percAnalise} + '%)'">0</strong>
+                                </div>
+                                <div style="display: flex; align-items: center; justify-content: space-between;">
+                                    <span style="display: flex; align-items: center; gap: 6px;">
+                                        <span style="width: 12px; height: 12px; border-radius: 3px; background-color: #10b981;"></span> Aprovadas
+                                    </span>
+                                    <strong th:text="${totalAprovadas} + ' (' + ${percAprovadas} + '%)'">0</strong>
+                                </div>
+                                <div style="display: flex; align-items: center; justify-content: space-between;">
+                                    <span style="display: flex; align-items: center; gap: 6px;">
+                                        <span style="width: 12px; height: 12px; border-radius: 3px; background-color: #ef4444;"></span> Reprovadas
+                                    </span>
+                                    <strong th:text="${totalReprovadas} + ' (' + ${percReprovadas} + '%)'">0</strong>
+                                </div>
+                                <div style="display: flex; align-items: center; justify-content: space-between;">
+                                    <span style="display: flex; align-items: center; gap: 6px;">
+                                        <span style="width: 12px; height: 12px; border-radius: 3px; background-color: #f59e0b;"></span> Com ressalva
+                                    </span>
+                                    <strong th:text="${totalRessalva} + ' (' + ${percRessalva} + '%)'">0</strong>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">
+                        <span><i class="fa-solid fa-chart-column" style="color: var(--primary); margin-right: 8px;"></i> Propostas por Linha de Crédito</span>
+                    </div>
+                    <div style="height: 250px; position: relative; padding-top: 0.5rem;">
+                        <canvas id="linhasChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabela de Propostas Recentes -->
+            <div class="card">
+                <div class="card-title">
+                    <span><i class="fa-solid fa-clock" style="color: var(--primary); margin-right: 8px;"></i> Propostas Recentes</span>
+                    <a href="/historico" class="btn btn-sm btn-secondary">Ver Todas</a>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Nº Proposta</th>
+                                <th>Data</th>
+                                <th>Cliente / Proponente</th>
+                                <th>Linha de Crédito</th>
+                                <th>Valor Solicitado</th>
+                                <th>Alçada Exigida</th>
+                                <th>Status</th>
+                                <th style="text-align: right;">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="p : ${propostasRecentes}">
+                                <td><strong th:text="${p.numeroProposta}">PROP-0001</strong></td>
+                                <td th:text="${@fmt.dataHora(p.dataCadastro)}">01/01/2026</td>
+                                <td>
+                                    <div style="font-weight: 600;" th:text="${p.cliente.nome}">Cliente</div>
+                                    <div style="font-size: 0.75rem; color: var(--text-muted);" th:text="${p.cliente.cpfCnpj}">000.000.000-00</div>
+                                </td>
+                                <td th:text="${p.operacao != null ? p.operacao.linhaCredito.nome : p.linhaCredito.nome}">Linha</td>
+                                <td><strong th:text="'R$ ' + ${@fmt.moeda(p.valorSolicitado)}">R$ 0,00</strong></td>
+                                <td>
+                                    <span class="badge" style="background: #e2e8f0; color: #334155;" th:text="'Nível ' + ${p.nivelVotacaoExigido}">Nível 1</span>
+                                    <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px;"
+                                         th:text="${estadosMap[p.id] != null ? estadosMap[p.id].resumoCurto() : ''}"></div>
+                                </td>
+                                <td>
+                                    <span th:if="${p.status.name() == 'EM_ANALISE'}" class="badge badge-em-analise">Em análise</span>
+                                    <span th:if="${p.status.name() == 'APROVADO'}" class="badge badge-aprovado">Aprovado</span>
+                                    <span th:if="${p.status.name() == 'REPROVADO'}" class="badge badge-reprovado">Reprovado</span>
+                                    <span th:if="${p.status.name() == 'APROVADO_COM_RESSALVA'}" class="badge badge-ressalva">Com ressalva</span>
+                                    <span th:if="${p.status.name() == 'CANCELADA'}" class="badge badge-cancelada">Cancelada</span>
+                                </td>
+                                <td style="text-align: right;">
+                                    <a th:href="@{/analises/{id}(id=${p.id})}" class="btn btn-sm btn-primary">
+                                        <i class="fa-solid fa-magnifying-glass"></i> Analisar
+                                    </a>
+                                </td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(propostasRecentes)}">
+                                <td colspan="8" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+                                    Nenhuma proposta encontrada.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script src="/js/app.js"></script>
+<script th:inline="javascript">
+    const statusData = [
+        /*[[${totalAnalise}]]*/ 0,
+        /*[[${totalAprovadas}]]*/ 0,
+        /*[[${totalReprovadas}]]*/ 0,
+        /*[[${totalRessalva}]]*/ 0
+    ];
+    const linhasLabels = /*[[${linhasLabels}]]*/ [];
+    const linhasCounts = /*[[${linhasCounts}]]*/ [];
+
+    const ctxStatus = document.getElementById('statusChart').getContext('2d');
+    new Chart(ctxStatus, {
+        type: 'doughnut',
+        data: {
+            labels: ['Em análise', 'Aprovadas', 'Reprovadas', 'Com ressalva'],
+            datasets: [{
+                data: statusData,
+                backgroundColor: ['#3b82f6', '#10b981', '#ef4444', '#f59e0b'],
+                borderWidth: 2,
+                borderColor: '#ffffff',
+                hoverOffset: 4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '72%',
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: (context) => ` ${context.label}: ${context.raw} propostas`
+                    }
+                }
+            }
+        }
+    });
+
+    const ctxLinhas = document.getElementById('linhasChart').getContext('2d');
+    new Chart(ctxLinhas, {
+        type: 'bar',
+        data: {
+            labels: linhasLabels,
+            datasets: [{
+                label: 'Propostas',
+                data: linhasCounts,
+                backgroundColor: ['#10b981', '#3b82f6', '#1e40af', '#94a3b8', '#8b5cf6'],
+                borderRadius: 6,
+                borderSkipped: false
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { beginAtZero: true, ticks: { precision: 0, font: { family: 'Inter' } }, grid: { color: '#f1f5f9' } },
+                x: { ticks: { font: { family: 'Inter' } }, grid: { display: false } }
+            }
+        }
+    });
+</script>
+</body>
+</html>

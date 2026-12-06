@@ -10,8 +10,8 @@ import java.time.LocalDateTime;
 
 /**
  * Entidade principal que representa uma proposta de crédito vinculada a um
- * {@link Cliente} e a uma {@link LinhaCredito}, armazenando também os
- * indicadores calculados pelo Motor de Decisão de Crédito.
+ * {@link Cliente}, {@link LinhaCredito} e {@link OperacaoCredito}, armazenando
+ * também os indicadores calculados pelo Motor de Decisão de Crédito.
  */
 @Entity
 @Table(
@@ -31,6 +31,10 @@ public class PropostaCredito {
     @Column(name = "numero_proposta", nullable = false, unique = true, length = 40)
     private String numeroProposta;
 
+    @OneToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL)
+    @JoinColumn(name = "operacao_id")
+    private OperacaoCredito operacao;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "cliente_id", nullable = false)
     private Cliente cliente;
@@ -42,6 +46,9 @@ public class PropostaCredito {
     @Column(name = "valor_solicitado", nullable = false, precision = 15, scale = 2)
     private BigDecimal valorSolicitado;
 
+    @Column(name = "valor_aprovado", precision = 15, scale = 2)
+    private BigDecimal valorAprovado;
+
     @Column(name = "taxa_juros_mensal", nullable = false, precision = 7, scale = 4)
     private BigDecimal taxaJurosMensal;
 
@@ -49,7 +56,7 @@ public class PropostaCredito {
     private Integer prazoMeses;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "sistema_amortizacao", nullable = false, length = 10)
+    @Column(name = "sistema_amortizacao", nullable = false, length = 20)
     private SistemaAmortizacao sistemaAmortizacao = SistemaAmortizacao.PRICE;
 
     @Column(name = "valor_garantia", nullable = false, precision = 15, scale = 2)
@@ -60,6 +67,9 @@ public class PropostaCredito {
 
     @Column(length = 200)
     private String finalidade;
+
+    @Column(name = "parecer_proponente", columnDefinition = "TEXT")
+    private String parecerProponente;
 
     @Column(columnDefinition = "TEXT")
     private String observacoes;
@@ -86,6 +96,9 @@ public class PropostaCredito {
     @Column(name = "pontuacao_final", precision = 6, scale = 2)
     private BigDecimal pontuacaoFinal;
 
+    @Column(name = "nivel_votacao_exigido")
+    private Integer nivelVotacaoExigido = 1;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "classificacao_risco", length = 5)
     private ClassificacaoRisco classificacaoRisco;
@@ -101,6 +114,9 @@ public class PropostaCredito {
     @Column(name = "parecer_tecnico", columnDefinition = "TEXT")
     private String parecerTecnico;
 
+    @Column(name = "data_conclusao")
+    private LocalDateTime dataConclusao;
+
     @Column(name = "data_cadastro", nullable = false, updatable = false)
     private LocalDateTime dataCadastro;
 
@@ -115,6 +131,9 @@ public class PropostaCredito {
         LocalDateTime agora = LocalDateTime.now();
         this.dataCadastro = agora;
         this.dataAtualizacao = agora;
+        if (this.nivelVotacaoExigido == null) {
+            this.nivelVotacaoExigido = 1;
+        }
     }
 
     @PreUpdate
@@ -122,203 +141,93 @@ public class PropostaCredito {
         this.dataAtualizacao = LocalDateTime.now();
     }
 
-    public Long getId() {
-        return id;
-    }
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
+    public String getNumeroProposta() { return numeroProposta; }
+    public void setNumeroProposta(String numeroProposta) { this.numeroProposta = numeroProposta; }
 
-    public String getNumeroProposta() {
-        return numeroProposta;
-    }
+    public OperacaoCredito getOperacao() { return operacao; }
+    public void setOperacao(OperacaoCredito operacao) { this.operacao = operacao; }
 
-    public void setNumeroProposta(String numeroProposta) {
-        this.numeroProposta = numeroProposta;
-    }
+    public Cliente getCliente() { return cliente; }
+    public void setCliente(Cliente cliente) { this.cliente = cliente; }
 
-    public Cliente getCliente() {
-        return cliente;
-    }
+    public LinhaCredito getLinhaCredito() { return linhaCredito; }
+    public void setLinhaCredito(LinhaCredito linhaCredito) { this.linhaCredito = linhaCredito; }
 
-    public void setCliente(Cliente cliente) {
-        this.cliente = cliente;
-    }
+    public BigDecimal getValorSolicitado() { return valorSolicitado; }
+    public void setValorSolicitado(BigDecimal valorSolicitado) { this.valorSolicitado = valorSolicitado; }
 
-    public LinhaCredito getLinhaCredito() {
-        return linhaCredito;
-    }
+    public BigDecimal getValorAprovado() { return valorAprovado; }
+    public void setValorAprovado(BigDecimal valorAprovado) { this.valorAprovado = valorAprovado; }
 
-    public void setLinhaCredito(LinhaCredito linhaCredito) {
-        this.linhaCredito = linhaCredito;
-    }
+    public BigDecimal getTaxaJurosMensal() { return taxaJurosMensal; }
+    public void setTaxaJurosMensal(BigDecimal taxaJurosMensal) { this.taxaJurosMensal = taxaJurosMensal; }
 
-    public BigDecimal getValorSolicitado() {
-        return valorSolicitado;
-    }
+    public Integer getPrazoMeses() { return prazoMeses; }
+    public void setPrazoMeses(Integer prazoMeses) { this.prazoMeses = prazoMeses; }
 
-    public void setValorSolicitado(BigDecimal valorSolicitado) {
-        this.valorSolicitado = valorSolicitado;
-    }
+    public SistemaAmortizacao getSistemaAmortizacao() { return sistemaAmortizacao; }
+    public void setSistemaAmortizacao(SistemaAmortizacao sistemaAmortizacao) { this.sistemaAmortizacao = sistemaAmortizacao; }
 
-    public BigDecimal getTaxaJurosMensal() {
-        return taxaJurosMensal;
-    }
+    public BigDecimal getValorGarantia() { return valorGarantia; }
+    public void setValorGarantia(BigDecimal valorGarantia) { this.valorGarantia = valorGarantia; }
 
-    public void setTaxaJurosMensal(BigDecimal taxaJurosMensal) {
-        this.taxaJurosMensal = taxaJurosMensal;
-    }
+    public String getTipoGarantia() { return tipoGarantia; }
+    public void setTipoGarantia(String tipoGarantia) { this.tipoGarantia = tipoGarantia; }
 
-    public Integer getPrazoMeses() {
-        return prazoMeses;
-    }
+    public String getFinalidade() { return finalidade; }
+    public void setFinalidade(String finalidade) { this.finalidade = finalidade; }
 
-    public void setPrazoMeses(Integer prazoMeses) {
-        this.prazoMeses = prazoMeses;
-    }
+    public String getParecerProponente() { return parecerProponente; }
+    public void setParecerProponente(String parecerProponente) { this.parecerProponente = parecerProponente; }
 
-    public SistemaAmortizacao getSistemaAmortizacao() {
-        return sistemaAmortizacao;
-    }
+    public String getObservacoes() { return observacoes; }
+    public void setObservacoes(String observacoes) { this.observacoes = observacoes; }
 
-    public void setSistemaAmortizacao(SistemaAmortizacao sistemaAmortizacao) {
-        this.sistemaAmortizacao = sistemaAmortizacao;
-    }
+    public BigDecimal getPrestacaoInicial() { return prestacaoInicial; }
+    public void setPrestacaoInicial(BigDecimal prestacaoInicial) { this.prestacaoInicial = prestacaoInicial; }
 
-    public BigDecimal getValorGarantia() {
-        return valorGarantia;
-    }
+    public BigDecimal getTotalJuros() { return totalJuros; }
+    public void setTotalJuros(BigDecimal totalJuros) { this.totalJuros = totalJuros; }
 
-    public void setValorGarantia(BigDecimal valorGarantia) {
-        this.valorGarantia = valorGarantia;
-    }
+    public BigDecimal getValorTotalOperacao() { return valorTotalOperacao; }
+    public void setValorTotalOperacao(BigDecimal valorTotalOperacao) { this.valorTotalOperacao = valorTotalOperacao; }
 
-    public String getTipoGarantia() {
-        return tipoGarantia;
-    }
+    public BigDecimal getCapacidadePagamento() { return capacidadePagamento; }
+    public void setCapacidadePagamento(BigDecimal capacidadePagamento) { this.capacidadePagamento = capacidadePagamento; }
 
-    public void setTipoGarantia(String tipoGarantia) {
-        this.tipoGarantia = tipoGarantia;
-    }
+    public BigDecimal getEndividamentoProjetado() { return endividamentoProjetado; }
+    public void setEndividamentoProjetado(BigDecimal endividamentoProjetado) { this.endividamentoProjetado = endividamentoProjetado; }
 
-    public String getFinalidade() {
-        return finalidade;
-    }
+    public BigDecimal getPerdaEsperadaEstimada() { return perdaEsperadaEstimada; }
+    public void setPerdaEsperadaEstimada(BigDecimal perdaEsperadaEstimada) { this.perdaEsperadaEstimada = perdaEsperadaEstimada; }
 
-    public void setFinalidade(String finalidade) {
-        this.finalidade = finalidade;
-    }
+    public BigDecimal getPontuacaoFinal() { return pontuacaoFinal; }
+    public void setPontuacaoFinal(BigDecimal pontuacaoFinal) { this.pontuacaoFinal = pontuacaoFinal; }
 
-    public String getObservacoes() {
-        return observacoes;
-    }
+    public Integer getNivelVotacaoExigido() { return nivelVotacaoExigido != null ? nivelVotacaoExigido : 1; }
+    public void setNivelVotacaoExigido(Integer nivelVotacaoExigido) { this.nivelVotacaoExigido = nivelVotacaoExigido; }
 
-    public void setObservacoes(String observacoes) {
-        this.observacoes = observacoes;
-    }
+    public ClassificacaoRisco getClassificacaoRisco() { return classificacaoRisco; }
+    public void setClassificacaoRisco(ClassificacaoRisco classificacaoRisco) { this.classificacaoRisco = classificacaoRisco; }
 
-    public BigDecimal getPrestacaoInicial() {
-        return prestacaoInicial;
-    }
+    public StatusProposta getRecomendacaoMotor() { return recomendacaoMotor; }
+    public void setRecomendacaoMotor(StatusProposta recomendacaoMotor) { this.recomendacaoMotor = recomendacaoMotor; }
 
-    public void setPrestacaoInicial(BigDecimal prestacaoInicial) {
-        this.prestacaoInicial = prestacaoInicial;
-    }
+    public StatusProposta getStatus() { return status; }
+    public void setStatus(StatusProposta status) { this.status = status; }
 
-    public BigDecimal getTotalJuros() {
-        return totalJuros;
-    }
+    public String getParecerTecnico() { return parecerTecnico; }
+    public void setParecerTecnico(String parecerTecnico) { this.parecerTecnico = parecerTecnico; }
 
-    public void setTotalJuros(BigDecimal totalJuros) {
-        this.totalJuros = totalJuros;
-    }
+    public LocalDateTime getDataConclusao() { return dataConclusao; }
+    public void setDataConclusao(LocalDateTime dataConclusao) { this.dataConclusao = dataConclusao; }
 
-    public BigDecimal getValorTotalOperacao() {
-        return valorTotalOperacao;
-    }
+    public LocalDateTime getDataCadastro() { return dataCadastro; }
+    public void setDataCadastro(LocalDateTime dataCadastro) { this.dataCadastro = dataCadastro; }
 
-    public void setValorTotalOperacao(BigDecimal valorTotalOperacao) {
-        this.valorTotalOperacao = valorTotalOperacao;
-    }
-
-    public BigDecimal getCapacidadePagamento() {
-        return capacidadePagamento;
-    }
-
-    public void setCapacidadePagamento(BigDecimal capacidadePagamento) {
-        this.capacidadePagamento = capacidadePagamento;
-    }
-
-    public BigDecimal getEndividamentoProjetado() {
-        return endividamentoProjetado;
-    }
-
-    public void setEndividamentoProjetado(BigDecimal endividamentoProjetado) {
-        this.endividamentoProjetado = endividamentoProjetado;
-    }
-
-    public BigDecimal getPerdaEsperadaEstimada() {
-        return perdaEsperadaEstimada;
-    }
-
-    public void setPerdaEsperadaEstimada(BigDecimal perdaEsperadaEstimada) {
-        this.perdaEsperadaEstimada = perdaEsperadaEstimada;
-    }
-
-    public BigDecimal getPontuacaoFinal() {
-        return pontuacaoFinal;
-    }
-
-    public void setPontuacaoFinal(BigDecimal pontuacaoFinal) {
-        this.pontuacaoFinal = pontuacaoFinal;
-    }
-
-    public ClassificacaoRisco getClassificacaoRisco() {
-        return classificacaoRisco;
-    }
-
-    public void setClassificacaoRisco(ClassificacaoRisco classificacaoRisco) {
-        this.classificacaoRisco = classificacaoRisco;
-    }
-
-    public StatusProposta getRecomendacaoMotor() {
-        return recomendacaoMotor;
-    }
-
-    public void setRecomendacaoMotor(StatusProposta recomendacaoMotor) {
-        this.recomendacaoMotor = recomendacaoMotor;
-    }
-
-    public StatusProposta getStatus() {
-        return status;
-    }
-
-    public void setStatus(StatusProposta status) {
-        this.status = status;
-    }
-
-    public String getParecerTecnico() {
-        return parecerTecnico;
-    }
-
-    public void setParecerTecnico(String parecerTecnico) {
-        this.parecerTecnico = parecerTecnico;
-    }
-
-    public LocalDateTime getDataCadastro() {
-        return dataCadastro;
-    }
-
-    public void setDataCadastro(LocalDateTime dataCadastro) {
-        this.dataCadastro = dataCadastro;
-    }
-
-    public LocalDateTime getDataAtualizacao() {
-        return dataAtualizacao;
-    }
-
-    public void setDataAtualizacao(LocalDateTime dataAtualizacao) {
-        this.dataAtualizacao = dataAtualizacao;
-    }
+    public LocalDateTime getDataAtualizacao() { return dataAtualizacao; }
+    public void setDataAtualizacao(LocalDateTime dataAtualizacao) { this.dataAtualizacao = dataAtualizacao; }
 }

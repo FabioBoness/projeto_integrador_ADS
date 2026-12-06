@@ -5,6 +5,14 @@ spring:
   application:
     name: analise-credito-api
 
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 25MB
+
+  thymeleaf:
+    cache: false
+
   datasource:
     # Aceita tanto SPRING_DATASOURCE_URL completa quanto variáveis individuais (MYSQLHOST, MYSQLPORT, etc. do Railway)
     url: ${SPRING_DATASOURCE_URL:jdbc:mysql://${MYSQLHOST:localhost}:${MYSQLPORT:3306}/${MYSQLDATABASE:analise_credito}?createDatabaseIfNotExist=true&useSSL=${DB_USE_SSL:false}&allowPublicKeyRetrieval=true&serverTimezone=America/Sao_Paulo}

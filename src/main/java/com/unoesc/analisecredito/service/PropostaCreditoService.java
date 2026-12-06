@@ -8,7 +8,10 @@ import com.unoesc.analisecredito.domain.enums.StatusProposta;
 import com.unoesc.analisecredito.dto.*;
 import com.unoesc.analisecredito.exception.BusinessRuleException;
 import com.unoesc.analisecredito.exception.ResourceNotFoundException;
+import com.unoesc.analisecredito.repository.AnaliseRepository;
+import com.unoesc.analisecredito.repository.DocumentoPropostaRepository;
 import com.unoesc.analisecredito.repository.PropostaCreditoRepository;
+import com.unoesc.analisecredito.repository.VotoAnaliseRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,18 +32,27 @@ public class PropostaCreditoService {
     private final LinhaCreditoService linhaCreditoService;
     private final MotorDecisaoCreditoService motorDecisaoService;
     private final CalculadoraFinanceiraService calculadoraFinanceiraService;
+    private final AnaliseRepository analiseRepository;
+    private final VotoAnaliseRepository votoRepository;
+    private final DocumentoPropostaRepository documentoRepository;
 
     public PropostaCreditoService(
             PropostaCreditoRepository propostaRepository,
             ClienteService clienteService,
             LinhaCreditoService linhaCreditoService,
             MotorDecisaoCreditoService motorDecisaoService,
-            CalculadoraFinanceiraService calculadoraFinanceiraService) {
+            CalculadoraFinanceiraService calculadoraFinanceiraService,
+            AnaliseRepository analiseRepository,
+            VotoAnaliseRepository votoRepository,
+            DocumentoPropostaRepository documentoRepository) {
         this.propostaRepository = propostaRepository;
         this.clienteService = clienteService;
         this.linhaCreditoService = linhaCreditoService;
         this.motorDecisaoService = motorDecisaoService;
         this.calculadoraFinanceiraService = calculadoraFinanceiraService;
+        this.analiseRepository = analiseRepository;
+        this.votoRepository = votoRepository;
+        this.documentoRepository = documentoRepository;
     }
 
     @Transactional(readOnly = true)
@@ -111,6 +123,9 @@ public class PropostaCreditoService {
     @Transactional
     public void excluir(Long id) {
         PropostaCredito proposta = buscarEntidadePorId(id);
+        votoRepository.deleteByPropostaId(id);
+        documentoRepository.deleteByPropostaId(id);
+        analiseRepository.deleteByPropostaId(id);
         propostaRepository.delete(proposta);
     }
 

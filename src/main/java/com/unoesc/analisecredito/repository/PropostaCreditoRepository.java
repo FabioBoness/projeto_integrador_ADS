@@ -13,19 +13,21 @@ import java.util.Optional;
  */
 public interface PropostaCreditoRepository extends JpaRepository<PropostaCredito, Long> {
 
-    @EntityGraph(attributePaths = {"cliente", "linhaCredito"})
+    @EntityGraph(attributePaths = {"cliente", "linhaCredito", "operacao", "operacao.linhaCredito", "operacao.indexador", "operacao.agencia"})
     List<PropostaCredito> findAllByOrderByDataCadastroDesc();
 
-    @EntityGraph(attributePaths = {"cliente", "linhaCredito"})
+    @EntityGraph(attributePaths = {"cliente", "linhaCredito", "operacao", "operacao.linhaCredito", "operacao.indexador", "operacao.agencia"})
     Optional<PropostaCredito> findWithDetailsById(Long id);
 
-    @EntityGraph(attributePaths = {"cliente", "linhaCredito"})
+    @EntityGraph(attributePaths = {"cliente", "linhaCredito", "operacao", "operacao.linhaCredito", "operacao.indexador"})
     List<PropostaCredito> findByStatusOrderByDataCadastroDesc(StatusProposta status);
 
-    @EntityGraph(attributePaths = {"cliente", "linhaCredito"})
+    @EntityGraph(attributePaths = {"cliente", "linhaCredito", "operacao", "operacao.linhaCredito", "operacao.indexador"})
     List<PropostaCredito> findByClienteIdOrderByDataCadastroDesc(Long clienteId);
 
     boolean existsByClienteId(Long clienteId);
 
     boolean existsByLinhaCreditoId(Long linhaCreditoId);
+
+    boolean existsByNumeroProposta(String numeroProposta);
 }

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-br" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Fragmento da Sidebar -->
+<aside class="app-sidebar" th:fragment="sidebar">
+    <div class="sidebar-header">
+        <div class="brand-icon">
+            <i class="fa-solid fa-chart-line"></i>
+        </div>
+        <div>
+            <div class="brand-title">Sistema de</div>
+            <div class="brand-subtitle" style="font-weight: 700; color: #fff;">Análise de Crédito</div>
+        </div>
+    </div>
+
+    <nav class="sidebar-nav" th:if="${currentUser != null}">
+        <a href="/" class="nav-link" th:classappend="${currentUri == '/'} ? ' active' : ''">
+            <i class="fa-solid fa-house"></i>
+            <span>Início</span>
+        </a>
+
+        <a th:if="${currentUser.possuiPermissao('pode_cadastrar_proposta')}"
+           href="/propostas/novo" class="nav-link"
+           th:classappend="${#strings.startsWith(currentUri, '/propostas/novo')} ? ' active' : ''">
+            <i class="fa-solid fa-file-circle-plus"></i>
+            <span>Cadastro de Proposta</span>
+        </a>
+
+        <a th:if="${currentUser.possuiPermissao('pode_analisar_proposta')}"
+           href="/analises" class="nav-link"
+           th:classappend="${#strings.startsWith(currentUri, '/analises')} ? ' active' : ''">
+            <i class="fa-solid fa-magnifying-glass-chart"></i>
+            <span>Análise de Proposta</span>
+        </a>
+
+        <a th:if="${currentUser.possuiPermissao('pode_consultar_historico')}"
+           href="/historico" class="nav-link"
+           th:classappend="${#strings.startsWith(currentUri, '/historico')} ? ' active' : ''">
+            <i class="fa-solid fa-clock-rotate-left"></i>
+            <span>Histórico de Análises</span>
+        </a>
+
+        <a th:if="${currentUser.possuiPermissao('pode_gerenciar_parametros')}"
+           href="/parametros" class="nav-link"
+           th:classappend="${#strings.startsWith(currentUri, '/parametros')} ? ' active' : ''">
+            <i class="fa-solid fa-gear"></i>
+            <span>Parâmetros</span>
+        </a>
+
+        <div class="nav-group"
+             th:if="${currentUser.possuiPermissao('pode_gerenciar_instituicao') or currentUser.possuiPermissao('pode_gerenciar_usuarios')}"
+             th:classappend="${#strings.startsWith(currentUri, '/instituicao') or #strings.startsWith(currentUri, '/configuracoes') or #strings.startsWith(currentUri, '/usuarios')} ? ' open' : ''">
+            <button type="button" class="nav-link nav-dropdown-btn"
+                    th:classappend="${#strings.startsWith(currentUri, '/instituicao') or #strings.startsWith(currentUri, '/configuracoes') or #strings.startsWith(currentUri, '/usuarios')} ? ' active-parent' : ''">
+                <i class="fa-solid fa-sliders"></i>
+                <span>Configurações</span>
+                <i class="fa-solid fa-chevron-down nav-chevron"></i>
+            </button>
+            <div class="nav-submenu">
+                <a th:if="${currentUser.possuiPermissao('pode_gerenciar_instituicao')}"
+                   href="/instituicao" class="nav-sublink"
+                   th:classappend="${#strings.startsWith(currentUri, '/instituicao') or #strings.startsWith(currentUri, '/configuracoes/agencias')} ? ' active' : ''">
+                    <i class="fa-solid fa-building-columns"></i>
+                    <span>Agências</span>
+                </a>
+                <a th:if="${currentUser.possuiPermissao('pode_gerenciar_usuarios')}"
+                   href="/usuarios" class="nav-sublink"
+                   th:classappend="${#strings.startsWith(currentUri, '/usuarios')} ? ' active' : ''">
+                    <i class="fa-solid fa-users"></i>
+                    <span>Usuários</span>
+                </a>
+            </div>
+        </div>
+
+        <a href="/swagger-ui/index.html" target="_blank" rel="noopener" class="nav-link" style="margin-top: auto; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 0.9rem;">
+            <i class="fa-solid fa-code"></i>
+            <span>API Docs (Swagger)</span>
+        </a>
+    </nav>
+
+    <div class="sidebar-footer">
+        <a href="/logout" class="btn-logout">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+            <span>Sair</span>
+        </a>
+    </div>
+</aside>
+
+<!-- Fragmento do Header Superior -->
+<header class="app-header" th:fragment="header(breadcrumbText)">
+    <div class="header-breadcrumbs">
+        <span>Início</span> / <strong th:text="${breadcrumbText}">Dashboard</strong>
+    </div>
+    <div class="header-actions" th:if="${currentUser != null}">
+        <div class="user-profile-badge">
+            <div class="user-avatar" th:text="${currentUser.iniciais}">AG</div>
+            <div class="user-info">
+                <span class="user-name" th:text="${currentUser.fullName}">Usuário</span>
+                <span class="user-role" th:text="${currentUser.cargo != null ? currentUser.cargo : 'Analista de Crédito'}">Cargo</span>
+            </div>
+        </div>
+    </div>
+</header>
+
+<!-- Fragmento de Mensagens Flash -->
+<div class="messages-container" th:fragment="messages">
+    <div class="alert alert-success" th:if="${msgSuccess != null}">
+        <i class="fa-solid fa-circle-check"></i>
+        <span th:text="${msgSuccess}"></span>
+    </div>
+    <div class="alert alert-error" th:if="${msgError != null}">
+        <i class="fa-solid fa-circle-exclamation"></i>
+        <span th:text="${msgError}"></span>
+    </div>
+    <div class="alert alert-warning" th:if="${msgWarning != null}">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <span th:text="${msgWarning}"></span>
+    </div>
+    <div class="alert alert-info" th:if="${msgInfo != null}">
+        <i class="fa-solid fa-circle-info"></i>
+        <span th:text="${msgInfo}"></span>
+    </div>
+</div>
+
+</body>
+</html>
