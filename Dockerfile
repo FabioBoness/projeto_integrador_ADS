@@ -4,6 +4,7 @@ WORKDIR /app
 
 COPY pom.xml .
 COPY src ./src
+COPY tests ./tests
 RUN mvn -B -DskipTests clean package
 
 # Etapa 2: Imagem final leve apenas com JRE 17 (ideal para o plano gratuito do Render)
