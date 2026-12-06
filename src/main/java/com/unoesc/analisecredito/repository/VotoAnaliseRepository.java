@@ -10,6 +10,8 @@ public interface VotoAnaliseRepository extends JpaRepository<VotoAnalise, Long> 
     @EntityGraph(attributePaths = {"usuario"})
     List<VotoAnalise> findByPropostaIdOrderByNivelVotacaoAscDataVotoAsc(Long propostaId);
 
+    boolean existsByPropostaId(Long propostaId);
+
     boolean existsByPropostaIdAndNivelVotacaoAndUsuarioId(Long propostaId, Integer nivelVotacao, Long usuarioId);
 
     boolean existsByPropostaIdAndUsuarioId(Long propostaId, Long usuarioId);

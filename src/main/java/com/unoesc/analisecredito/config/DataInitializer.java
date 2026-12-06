@@ -103,8 +103,8 @@ public class DataInitializer implements CommandLineRunner {
         Usuario admin = createOrGetUser("admin", "Administrador", "Geral", "admin@instituicao.com", 4, "Administrador Geral", "TI", true, todasAgencias);
         Usuario joao = createOrGetUser("joao.silva", "João", "Silva", "joao.silva@instituicao.com", 1, "Analista de Crédito", "Crédito", false, todasAgencias);
         Usuario maria = createOrGetUser("maria.oliveira", "Maria", "Oliveira", "maria.oliveira@instituicao.com", 2, "Gerente de Alçada", "Crédito", false, todasAgencias);
-        createOrGetUser("carlos.santos", "Carlos", "Santos", "carlos.santos@instituicao.com", 3, "Superintendente Regional", "Superintendência", false, todasAgencias);
-        createOrGetUser("ana.costa", "Ana", "Costa", "ana.costa@instituicao.com", 4, "Diretora de Crédito e Risco", "Diretoria", false, todasAgencias);
+        Usuario carlos = createOrGetUser("carlos.santos", "Carlos", "Santos", "carlos.santos@instituicao.com", 3, "Superintendente Regional", "Superintendência", false, todasAgencias);
+        Usuario ana = createOrGetUser("ana.costa", "Ana", "Costa", "ana.costa@instituicao.com", 4, "Diretora de Crédito e Risco", "Diretoria", false, todasAgencias);
 
         // 3. Taxas de Mercado
         createOrGetTaxa("CDI", "Taxa de Mercado", "Banco Central do Brasil", "13.15", "a.a.");
@@ -244,17 +244,26 @@ public class DataInitializer implements CommandLineRunner {
                 documentoRepository.save(d);
             }
 
-            // Votos simulados para propostas já deliberadas
-            if (st == StatusProposta.APROVADO) {
-                saveSeedVote(p, joao, 1, "APROVADO", "Parecer favorável Nível 1. Capacidade financeira comprovada.");
-                saveSeedVote(p, admin, 1, "APROVADO", "De acordo com a análise técnica Nível 1.");
+            // Votos simulados completos (Melhor de 3: 2 votos por nível de alçada exigido)
+            if (st == StatusProposta.APROVADO || st == StatusProposta.APROVADO_COM_RESSALVA) {
+                String decisao = st.name();
+                String msgBase = st == StatusProposta.APROVADO
+                    ? "Parecer favorável. Capacidade financeira e política de risco comprovadas."
+                    : "Aprovado com ressalva: exigir garantia adicional ou aval solidário.";
+                saveSeedVote(p, joao, 1, decisao, "Nível 1: " + msgBase);
+                saveSeedVote(p, admin, 1, decisao, "De acordo com a análise técnica Nível 1.");
                 if (niv >= 2) {
-                    saveSeedVote(p, maria, 2, "APROVADO", "Parecer favorável Nível 2. Alçada gerencial deferida.");
-                    saveSeedVote(p, admin, 2, "APROVADO", "Alçada superior deferida.");
+                    saveSeedVote(p, maria, 2, decisao, "Nível 2: " + msgBase);
+                    saveSeedVote(p, admin, 2, decisao, "Alçada gerencial Nível 2 deferida.");
                 }
-            } else if (st == StatusProposta.APROVADO_COM_RESSALVA) {
-                saveSeedVote(p, joao, 1, "APROVADO_COM_RESSALVA", "Aprovado com ressalva: exigir garantia adicional ou aval.");
-                saveSeedVote(p, admin, 1, "APROVADO_COM_RESSALVA", "De acordo com as ressalvas técnicas apontadas.");
+                if (niv >= 3) {
+                    saveSeedVote(p, carlos, 3, decisao, "Nível 3: " + msgBase);
+                    saveSeedVote(p, admin, 3, decisao, "Comitê Regional Nível 3 deferido.");
+                }
+                if (niv >= 4) {
+                    saveSeedVote(p, ana, 4, decisao, "Nível 4: " + msgBase);
+                    saveSeedVote(p, admin, 4, decisao, "Diretoria Executiva Nível 4 deferida.");
+                }
             } else if (st == StatusProposta.REPROVADO) {
                 saveSeedVote(p, joao, 1, "REPROVADO", "Proposta fora das políticas de risco e comprometimento de receita.");
                 saveSeedVote(p, maria, 1, "REPROVADO", "Reprovação confirmada em segunda revisão.");

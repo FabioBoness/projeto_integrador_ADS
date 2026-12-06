@@ -282,7 +282,7 @@
                                             <span th:unless="${r.ativo}" class="badge badge-cancelada">Inativo</span>
                                         </td>
                                         <td style="text-align: right; white-space: nowrap;">
-                                            <a th:href="@{/parametros#politicas(linha_id=${linhaSelecionada.id}, regra_id=${r.id})}" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-pen-to-square"></i></a>
+                                            <a th:href="@{/parametros(linha_id=${linhaSelecionada.id}, regra_id=${r.id})} + '#politicas'" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-pen-to-square"></i></a>
                                             <form method="post" th:action="@{/parametros/alcada/{id}/excluir(id=${r.id})}" style="display:inline;" onsubmit="return confirm('Excluir esta regra de alçada?');">
                                                 <button type="submit" class="btn btn-sm btn-danger"><i class="fa-solid fa-trash"></i></button>
                                             </form>
@@ -336,21 +336,6 @@
                                     <label th:each="rc : ${riscoChoices}" style="display:flex;align-items:center;gap:6px;font-size:0.8rem;padding:0.4rem;border:1px solid var(--border-color);border-radius:6px;">
                                         <input type="checkbox" name="riscos_proponente" th:value="${rc.key}" th:checked="${regraSelecionada != null && regraSelecionada.riscosList.contains(rc.key)}">
                                         <span th:text="${rc.value}"></span>
-                                    </label>
-                                </div>
-                            </div>
-
-                            <div class="form-grid-2">
-                                <div class="form-group"><label class="form-label">Cobertura Garantia Real Mín. (%)</label><input type="number" step="0.01" name="cobertura_garantia_minima" id="id_regra_cob_min" class="form-control" th:value="${regraSelecionada != null && regraSelecionada.coberturaGarantiaMinima != null ? @fmt.rawDecimal(regraSelecionada.coberturaGarantiaMinima) : ''}"></div>
-                                <div class="form-group"><label class="form-label">Cobertura Garantia Real Máx. (%)</label><input type="number" step="0.01" name="cobertura_garantia_maxima" id="id_regra_cob_max" class="form-control" th:value="${regraSelecionada != null && regraSelecionada.coberturaGarantiaMaxima != null ? @fmt.rawDecimal(regraSelecionada.coberturaGarantiaMaxima) : ''}"></div>
-                            </div>
-
-                            <div class="form-group">
-                                <label class="form-label">Tipos de Garantia</label>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem;">
-                                    <label th:each="gc : ${garantiaChoices}" style="display:flex;align-items:center;gap:6px;font-size:0.78rem;padding:0.4rem;border:1px solid var(--border-color);border-radius:6px;">
-                                        <input type="checkbox" name="tipos_garantia" th:value="${gc.key}" th:checked="${regraSelecionada != null && regraSelecionada.tiposGarantiaList.contains(gc.key)}">
-                                        <span th:text="${gc.value}"></span>
                                     </label>
                                 </div>
                             </div>
@@ -551,10 +536,7 @@
         document.getElementById('id_regra_val_max').value = '';
         document.getElementById('id_regra_endiv_min').value = '';
         document.getElementById('id_regra_endiv_max').value = '';
-        document.getElementById('id_regra_cob_min').value = '';
-        document.getElementById('id_regra_cob_max').value = '';
         document.querySelectorAll('input[name="riscos_proponente"]').forEach(cb => cb.checked = false);
-        document.querySelectorAll('input[name="tipos_garantia"]').forEach(cb => cb.checked = false);
     }
     function atualizarSomaPesos() {
         const inputs = document.querySelectorAll('.peso-indicador-input');
@@ -611,3 +593,4 @@
 </script>
 </body>
 </html>
+

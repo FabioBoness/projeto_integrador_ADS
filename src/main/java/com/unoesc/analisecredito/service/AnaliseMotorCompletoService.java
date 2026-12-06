@@ -55,6 +55,7 @@ public class AnaliseMotorCompletoService {
     private final GarantiaRepository garantiaRepository;
     private final AnaliseRepository analiseRepository;
     private final PropostaCreditoRepository propostaRepository;
+    private final VotoAnaliseRepository votoRepository;
     private final FormatUtils fmt;
 
     public AnaliseMotorCompletoService(
@@ -66,6 +67,7 @@ public class AnaliseMotorCompletoService {
             GarantiaRepository garantiaRepository,
             AnaliseRepository analiseRepository,
             PropostaCreditoRepository propostaRepository,
+            VotoAnaliseRepository votoRepository,
             FormatUtils fmt) {
         this.calculadoraService = calculadoraService;
         this.parametroRepository = parametroRepository;
@@ -75,6 +77,7 @@ public class AnaliseMotorCompletoService {
         this.garantiaRepository = garantiaRepository;
         this.analiseRepository = analiseRepository;
         this.propostaRepository = propostaRepository;
+        this.votoRepository = votoRepository;
         this.fmt = fmt;
     }
 
@@ -376,7 +379,11 @@ public class AnaliseMotorCompletoService {
         proposta.setEndividamentoProjetado(FormatUtils.round2(endividamentoProjetado));
         proposta.setPerdaEsperadaEstimada(perdaEsperada);
         proposta.setPontuacaoFinal(pontuacaoFinal);
-        proposta.setNivelVotacaoExigido(niveisExigidos);
+        boolean podeAtualizarAlcada = proposta.getStatus() == StatusProposta.EM_ANALISE
+            && (proposta.getId() == null || !votoRepository.existsByPropostaId(proposta.getId()));
+        if (podeAtualizarAlcada) {
+            proposta.setNivelVotacaoExigido(niveisExigidos);
+        }
         proposta.setClassificacaoRisco(parseGrade(classificacao));
         proposta.setRecomendacaoMotor(parseStatus(recomendacao));
         proposta.setParecerTecnico(parecerTexto);

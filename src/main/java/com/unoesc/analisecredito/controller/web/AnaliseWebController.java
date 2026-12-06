@@ -265,8 +265,8 @@ public class AnaliseWebController {
             return "redirect:/analises/" + id + "#votacao";
         }
         try {
-            votacaoService.registrarVoto(proposta, user, voto, parecer, nivelVotacao);
-            ra.addFlashAttribute("msgSuccess", "Voto de nível " + (nivelVotacao != null ? nivelVotacao : 1) + " registrado com sucesso!");
+            VotoAnalise salvo = votacaoService.registrarVoto(proposta, user, voto, parecer, nivelVotacao);
+            ra.addFlashAttribute("msgSuccess", "Voto de nível " + salvo.getNivelVotacao() + " registrado com sucesso!");
         } catch (Exception ex) {
             ra.addFlashAttribute("msgError", ex.getMessage());
         }

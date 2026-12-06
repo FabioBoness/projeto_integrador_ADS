@@ -30,7 +30,7 @@ public class DocumentoProposta {
 
     @Lob
     @Basic(fetch = FetchType.LAZY)
-    @Column(name = "conteudo_arquivo", length = 16777215)
+    @Column(name = "conteudo_arquivo")
     private byte[] conteudoArquivo;
 
     @Column(nullable = false, length = 20)

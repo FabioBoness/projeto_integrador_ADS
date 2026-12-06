@@ -390,7 +390,8 @@
                                         <span th:if="${niv.status() == 'APROVADO_COM_RESSALVA'}" class="badge badge-ressalva" style="font-size: 0.62rem; padding: 0.15rem 0.45rem;">Ressalva</span>
                                         <span th:if="${niv.status() == 'REPROVADO'}" class="badge badge-reprovado" style="font-size: 0.62rem; padding: 0.15rem 0.45rem;">Reprovado</span>
                                         <span th:if="${niv.status() == 'EM_ANDAMENTO'}" class="badge badge-em-analise" style="font-size: 0.62rem; padding: 0.15rem 0.45rem;">Em votação</span>
-                                        <span th:if="${niv.status() == 'AGUARDANDO' or niv.status() == 'CANCELADO'}" class="badge badge-cancelada" style="font-size: 0.62rem; padding: 0.15rem 0.45rem;">Aguardando</span>
+                                        <span th:if="${niv.status() == 'AGUARDANDO'}" class="badge badge-cancelada" style="font-size: 0.62rem; padding: 0.15rem 0.45rem;">Aguardando</span>
+                                        <span th:if="${niv.status() == 'CANCELADO'}" class="badge badge-reprovado" style="font-size: 0.62rem; padding: 0.15rem 0.45rem; opacity: 0.75;">Cancelado</span>
                                     </div>
                                     <div style="color: var(--text-muted);">
                                         <span style="color: var(--success-text); font-weight: 600;" th:text="${niv.favoraveis() + '/2 fav.'}"></span> ·
